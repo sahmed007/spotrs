@@ -2,8 +2,9 @@ mod wifi;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
-use std::thread;
+use esp_idf_svc::sntp::{EspSntp, SyncStatus};
 use std::time::Duration;
+use std::{thread, time};
 use wifi::connect;
 
 fn main() {
@@ -37,6 +38,25 @@ fn main() {
             return;
         }
     };
+
+    // attempt clock synchronization
+    let sntp = EspSntp::new_default().unwrap();
+    let instant = time::Instant::now();
+    let timeout = Duration::from_secs(15);
+
+    loop {
+        let clock_is_synced = matches!(sntp.get_sync_status(), SyncStatus::Completed);
+        if clock_is_synced {
+            log::info!("Clock synchronized");
+            break;
+        }
+
+        // timeout if clock cannot sync
+        if instant.elapsed() > timeout {
+            log::error!("Timed out waiting for clock to sync");
+            return;
+        }
+    }
 
     // keep main alive so WIFI driver isn't dropped
     loop {
