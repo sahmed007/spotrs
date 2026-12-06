@@ -45,6 +45,9 @@ fn main() {
         let has_connection = wifi_driver.is_up().unwrap();
         if has_connection {
             log::info!("Connected");
+            let station_network_interface = wifi_driver.sta_netif();
+            let esp_ip_address = station_network_interface.get_ip_info().unwrap();
+            log::info!("ESP IP Address: {}", esp_ip_address.ip);
             break;
         };
         // timeout if router unavailable
