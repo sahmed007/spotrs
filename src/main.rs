@@ -1,6 +1,7 @@
 mod wifi;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::peripherals::Peripherals;
+use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use std::thread;
 use std::time::Duration;
 use wifi::connect;
@@ -21,11 +22,14 @@ fn main() {
     // obtain peripherals and attempt to use WIFI driver for connection
     let peripherals = Peripherals::take().unwrap();
     let system_event_loop = EspSystemEventLoop::take().unwrap();
+    let nonvolatile_storage = EspDefaultNvsPartition::take().unwrap();
+
     let _driver = match connect(
         peripherals.modem,
         system_event_loop,
         wifi_ssid,
         wifi_password,
+        nonvolatile_storage,
     ) {
         Ok(value) => value,
         Err(error) => {

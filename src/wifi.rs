@@ -1,3 +1,4 @@
+use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use esp_idf_svc::wifi::{ClientConfiguration, Configuration, EspWifi};
 use esp_idf_svc::{
     eventloop::{EspEventLoop, System},
@@ -11,8 +12,9 @@ pub(crate) fn connect<'a>(
     event_loop: EspEventLoop<System>,
     ssid: &str,
     password: &str,
+    nvs: EspDefaultNvsPartition,
 ) -> anyhow::Result<EspWifi<'a>> {
-    let mut wifi_driver = EspWifi::new(modem, event_loop, None)?;
+    let mut wifi_driver = EspWifi::new(modem, event_loop, Some(nvs))?;
 
     // configure WIFI driver in station mode, allowing it to join a router
     let client_configuration = ClientConfiguration {
