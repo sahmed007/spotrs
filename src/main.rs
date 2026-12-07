@@ -1,6 +1,8 @@
 mod wifi;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::peripherals::Peripherals;
+use esp_idf_svc::http::client::{Configuration, EspHttpConnection};
+use esp_idf_svc::http::Method;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use esp_idf_svc::sntp::{EspSntp, SyncStatus};
 use std::time::Duration;
@@ -32,7 +34,7 @@ fn main() {
         wifi_password,
         nonvolatile_storage,
     ) {
-        Ok(value) => value,
+        Ok(driver) => driver,
         Err(error) => {
             log::error!("{}", error);
             return;
@@ -56,7 +58,37 @@ fn main() {
             log::error!("Timed out waiting for clock to sync");
             return;
         }
+        thread::sleep(Duration::from_millis(100));
     }
+
+    // configure and create HTTP client
+    let http_client_configuration = Configuration {
+        crt_bundle_attach: Some(esp_idf_svc::sys::esp_crt_bundle_attach),
+        ..Default::default()
+    };
+
+    let mut http_client = match EspHttpConnection::new(&http_client_configuration) {
+        Ok(http_client) => http_client,
+        Err(error) => {
+            log::error!("{}", error);
+            return;
+        }
+    };
+
+    // initiate a HTTP request
+    if let Err(error) = http_client.initiate_request(Method::Get, "https://example.com/", &[]) {
+        log::error!("Preparing HTTP request initiation failed: {}", error);
+        return;
+    }
+
+    // initiate a HTTP response
+    if let Err(error) = http_client.initiate_response() {
+        log::error!("Preparing HTTP response capture failed: {}", error);
+        return;
+    };
+
+    let response_status = http_client.status();
+    log::info!("Status: {}", response_status,);
 
     // keep main alive so WIFI driver isn't dropped
     loop {
