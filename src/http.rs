@@ -2,6 +2,8 @@ use anyhow::Context;
 use esp_idf_svc::http::client::{Configuration, EspHttpConnection};
 use esp_idf_svc::http::Method;
 
+const MAX_BODY_BYTES: usize = 4096;
+
 pub(crate) fn get(url: &str) -> anyhow::Result<Vec<u8>> {
     // configure and create HTTP client
     let http_client_configuration = Configuration {
@@ -36,8 +38,8 @@ pub(crate) fn get(url: &str) -> anyhow::Result<Vec<u8>> {
         }
 
         // enforce the total response body limit
-        if body.len() + bytes_read > 4096 {
-            anyhow::bail!("Response body exceeds 4096 bytes");
+        if body.len() + bytes_read > MAX_BODY_BYTES {
+            anyhow::bail!("Response body exceeds {} bytes", MAX_BODY_BYTES);
         }
 
         body.extend_from_slice(&buffer[..bytes_read]);
