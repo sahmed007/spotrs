@@ -1,12 +1,14 @@
+mod clock;
 mod http;
 mod wifi;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
-use esp_idf_svc::sntp::{EspSntp, SyncStatus};
+use std::thread;
 use std::time::Duration;
-use std::{thread, time};
 use wifi::connect;
+
+use crate::clock::synchronize;
 
 fn main() {
     // It is necessary to call this function once. Otherwise, some patches to the runtime
@@ -41,24 +43,13 @@ fn main() {
     };
 
     // attempt clock synchronization
-    let sntp = EspSntp::new_default().unwrap();
-    let instant = time::Instant::now();
-    let timeout = Duration::from_secs(15);
-
-    loop {
-        let clock_is_synced = matches!(sntp.get_sync_status(), SyncStatus::Completed);
-        if clock_is_synced {
-            log::info!("Clock synchronized");
-            break;
-        }
-
-        // timeout if clock cannot sync
-        if instant.elapsed() > timeout {
-            log::error!("Timed out waiting for clock to sync");
+    let _clock = match synchronize() {
+        Ok(clock) => clock,
+        Err(error) => {
+            log::error!("{}", error);
             return;
         }
-        thread::sleep(Duration::from_millis(100));
-    }
+    };
 
     // attempt a GET request
     if let Err(error) = http::get("https://example.com/") {
