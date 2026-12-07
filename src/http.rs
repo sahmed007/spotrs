@@ -24,5 +24,25 @@ pub(crate) fn get(url: &str) -> anyhow::Result<()> {
     let response_status = http_client.status();
     log::info!("Status: {}", response_status);
 
+    let mut buffer = [0u8; 512];
+    let mut body: Vec<u8> = Vec::new();
+
+    loop {
+        let bytes_read = http_client.read(&mut buffer)?;
+
+        // signifies that there is nothing else to be read
+        if bytes_read == 0 {
+            break;
+        }
+
+        // enforce the total response body limit
+        if body.len() + bytes_read > 4096 {
+            anyhow::bail!("Response body exceeds 4096 bytes");
+        }
+
+        body.extend_from_slice(&buffer[..bytes_read]);
+    }
+
+    log::info!("Received {} body bytes", body.len());
     Ok(())
 }
