@@ -2,7 +2,7 @@ use anyhow::Context;
 use esp_idf_svc::http::client::{Configuration, EspHttpConnection};
 use esp_idf_svc::http::Method;
 
-pub(crate) fn get(url: &str) -> anyhow::Result<()> {
+pub(crate) fn get(url: &str) -> anyhow::Result<Vec<u8>> {
     // configure and create HTTP client
     let http_client_configuration = Configuration {
         crt_bundle_attach: Some(esp_idf_svc::sys::esp_crt_bundle_attach),
@@ -44,5 +44,5 @@ pub(crate) fn get(url: &str) -> anyhow::Result<()> {
     }
 
     log::info!("Received {} body bytes", body.len());
-    Ok(())
+    Ok(body)
 }

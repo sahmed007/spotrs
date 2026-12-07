@@ -1,11 +1,9 @@
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
-use esp_idf_svc::wifi::{ClientConfiguration, Configuration, EspWifi};
+use esp_idf_svc::wifi::{BlockingWifi, ClientConfiguration, Configuration, EspWifi};
 use esp_idf_svc::{
     eventloop::{EspEventLoop, System},
     hal::modem::Modem,
 };
-use std::time::Duration;
-use std::{thread, time};
 
 pub(crate) fn connect<'a>(
     modem: Modem<'a>,
@@ -13,8 +11,9 @@ pub(crate) fn connect<'a>(
     ssid: &str,
     password: &str,
     nvs: EspDefaultNvsPartition,
-) -> anyhow::Result<EspWifi<'a>> {
-    let mut wifi_driver = EspWifi::new(modem, event_loop, Some(nvs))?;
+) -> anyhow::Result<BlockingWifi<EspWifi<'a>>> {
+    let wifi = EspWifi::new(modem, event_loop.clone(), Some(nvs))?;
+    let mut wifi_driver = BlockingWifi::wrap(wifi, event_loop)?;
 
     // configure WIFI driver in station mode, allowing it to join a router
     let client_configuration = ClientConfiguration {
@@ -29,25 +28,11 @@ pub(crate) fn connect<'a>(
     wifi_driver.start()?;
     wifi_driver.connect()?;
 
-    // ensure ESP device has assigned an IP address via its DHCP client
-    let instant = time::Instant::now();
-    let timeout = Duration::from_secs(15);
-
-    loop {
-        let has_connection = wifi_driver.is_up()?;
-        if has_connection {
-            log::info!("Connected");
-            let station_network_interface = wifi_driver.sta_netif();
-            let esp_ip_address = station_network_interface.get_ip_info()?;
-            log::info!("ESP IP Address: {}", esp_ip_address.ip);
-            break;
-        };
-        // timeout if router unavailable
-        if instant.elapsed() > timeout {
-            anyhow::bail!("Timed out waiting for network");
-        }
-        thread::sleep(time::Duration::from_millis(100));
-    }
+    // Wait for DHCP using the wrapper's bounded network-readiness wait.
+    wifi_driver.wait_netif_up()?;
+    log::info!("Connected");
+    let esp_ip_address = wifi_driver.wifi().sta_netif().get_ip_info()?;
+    log::info!("ESP IP Address: {}", esp_ip_address.ip);
 
     Ok(wifi_driver)
 }

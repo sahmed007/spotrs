@@ -5,7 +5,7 @@ use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wifi::connect;
 
 use crate::clock::synchronize;
@@ -28,7 +28,7 @@ fn main() {
     let system_event_loop = EspSystemEventLoop::take().unwrap();
     let nonvolatile_storage = EspDefaultNvsPartition::take().unwrap();
 
-    let _driver = match connect(
+    let mut driver = match connect(
         peripherals.modem,
         system_event_loop,
         wifi_ssid,
@@ -52,13 +52,70 @@ fn main() {
     };
 
     // attempt a GET request
-    if let Err(error) = http::get("https://example.com/") {
-        log::error!("{:#}", error);
-    }
+    let body = match http::get("https://httpbin.org/json") {
+        Ok(response) => response,
+        Err(error) => {
+            log::error!("{:#}", error);
+            return;
+        }
+    };
 
-    // keep main alive so WIFI driver isn't dropped
+    let _parsed_json = match serde_json::from_slice::<serde_json::Value>(&body) {
+        Ok(json) => {
+            log::info!("{}", json);
+            json
+        }
+        Err(error) => {
+            log::error!("{}", error);
+            return;
+        }
+    };
+
+    // keep the Wi-Fi driver alive and attempt recovery after disconnection
+    const CONNECTION_ATTEMPT_LIMIT: u8 = 5;
+    let mut connection_retry_counter = 0;
+    let mut retry_delay = Duration::from_secs(2);
+    let max_retry_delay = Duration::from_secs(30);
+    let mut next_retry_at = Instant::now();
+
     loop {
         thread::sleep(Duration::from_secs(1));
+
+        let is_connected = match driver.is_connected() {
+            Ok(true) => {
+                log::info!("Wifi is connected");
+                connection_retry_counter = 0;
+                retry_delay = Duration::from_secs(2);
+                next_retry_at = Instant::now();
+                true
+            }
+            Ok(false) => {
+                log::info!("Wifi is disconnected");
+                false
+            }
+            Err(error) => {
+                log::error!("{}", error);
+                return;
+            }
+        };
+
+        if !is_connected && Instant::now() >= next_retry_at {
+            if connection_retry_counter >= CONNECTION_ATTEMPT_LIMIT {
+                log::error!(
+                    "Wi-Fi reconnection failed after {} attempts",
+                    CONNECTION_ATTEMPT_LIMIT
+                );
+                return;
+            }
+
+            connection_retry_counter += 1;
+            if let Err(error) = driver.connect() {
+                log::error!("Wi-Fi reconnection request failed: {}", error);
+            }
+
+            next_retry_at = Instant::now() + retry_delay;
+            retry_delay = (retry_delay * 2).min(max_retry_delay);
+        }
     }
 
     // let log::info!("Hello, world!");
