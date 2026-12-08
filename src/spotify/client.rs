@@ -1,7 +1,9 @@
-use super::models::PlaybackState;
+use super::models::{
+    Device, DeviceResponse, PlaybackState, Playlist, PlaylistsResponse, RepeatMode,
+};
 use crate::http;
 use crate::http::read_body;
-use anyhow::Context;
+use anyhow::{Context, Ok};
 use esp_idf_svc::http::Method;
 
 const HTTP_OK: u16 = 200;
@@ -52,7 +54,7 @@ fn request(
     Ok(ApiResponse { status, body })
 }
 
-pub(crate) fn playback_state(access_token: &str) -> anyhow::Result<Option<PlaybackState>> {
+pub(crate) fn get_playback_state(access_token: &str) -> anyhow::Result<Option<PlaybackState>> {
     let response = request(
         Method::Get,
         "https://api.spotify.com/v1/me/player",
@@ -70,4 +72,193 @@ pub(crate) fn playback_state(access_token: &str) -> anyhow::Result<Option<Playba
 
     let state = serde_json::from_slice::<PlaybackState>(&response.body)?;
     Ok(Some(state))
+}
+
+pub(crate) fn pause(access_token: &str) -> anyhow::Result<()> {
+    let response = request(
+        Method::Put,
+        "https://api.spotify.com/v1/me/player/pause",
+        access_token,
+        None,
+    )?;
+
+    if response.status == HTTP_NO_CONTENT {
+        return Ok(());
+    }
+
+    anyhow::bail!("Spotify pause request failed (HTTP {})", response.status);
+}
+
+pub(crate) fn play(access_token: &str) -> anyhow::Result<()> {
+    let response = request(
+        Method::Put,
+        "https://api.spotify.com/v1/me/player/play",
+        access_token,
+        None,
+    )?;
+
+    if response.status == HTTP_NO_CONTENT {
+        return Ok(());
+    }
+
+    anyhow::bail!("Spotify play request failed (HTTP {})", response.status);
+}
+
+pub(crate) fn next_track(access_token: &str) -> anyhow::Result<()> {
+    let response = request(
+        Method::Post,
+        "https://api.spotify.com/v1/me/player/next",
+        access_token,
+        None,
+    )?;
+
+    if response.status == HTTP_NO_CONTENT {
+        return Ok(());
+    }
+
+    anyhow::bail!(
+        "Spotify next-track request failed (HTTP {})",
+        response.status
+    );
+}
+
+pub(crate) fn previous_track(access_token: &str) -> anyhow::Result<()> {
+    let response = request(
+        Method::Post,
+        "https://api.spotify.com/v1/me/player/previous",
+        access_token,
+        None,
+    )?;
+
+    if response.status == HTTP_NO_CONTENT {
+        return Ok(());
+    }
+
+    anyhow::bail!(
+        "Spotify previous-track request failed (HTTP {})",
+        response.status
+    );
+}
+
+pub(crate) fn set_volume(access_token: &str, volume_percent: u8) -> anyhow::Result<()> {
+    if volume_percent > 100 {
+        anyhow::bail!("Volume must be between 0 and 100");
+    }
+
+    let url =
+        format!("https://api.spotify.com/v1/me/player/volume?volume_percent={volume_percent}");
+
+    let response = request(Method::Put, &url, access_token, None)?;
+
+    if response.status == HTTP_NO_CONTENT {
+        return Ok(());
+    }
+
+    anyhow::bail!(
+        "Spotify set-volume request failed (HTTP {})",
+        response.status
+    );
+}
+
+pub(crate) fn set_shuffle(access_token: &str, enabled: bool) -> anyhow::Result<()> {
+    let url = format!("https://api.spotify.com/v1/me/player/shuffle?state={enabled}");
+    let response = request(Method::Put, &url, access_token, None)?;
+
+    if response.status == HTTP_NO_CONTENT {
+        return Ok(());
+    }
+
+    anyhow::bail!(
+        "Spotify set-shuffle request failed (HTTP {})",
+        response.status
+    );
+}
+
+pub(crate) fn set_repeat(access_token: &str, mode: RepeatMode) -> anyhow::Result<()> {
+    let state = match mode {
+        RepeatMode::Off => "off",
+        RepeatMode::Context => "context",
+        RepeatMode::Track => "track",
+    };
+
+    let url = format!("https://api.spotify.com/v1/me/player/repeat?state={state}");
+    let response = request(Method::Put, &url, access_token, None)?;
+
+    if response.status == HTTP_NO_CONTENT {
+        return Ok(());
+    }
+
+    anyhow::bail!(
+        "Spotify set-repeat request failed (HTTP {})",
+        response.status
+    );
+}
+
+pub(crate) fn get_devices(access_token: &str) -> anyhow::Result<Vec<Device>> {
+    let response = request(
+        Method::Get,
+        "https://api.spotify.com/v1/me/player/devices",
+        access_token,
+        None,
+    )?;
+
+    if response.status != HTTP_OK {
+        anyhow::bail!("Spotify devices request failed (HTTP {})", response.status);
+    }
+
+    let device_response = serde_json::from_slice::<DeviceResponse>(&response.body)?;
+    Ok(device_response.devices)
+}
+
+pub(crate) fn play_playlist(access_token: &str, playlist_uri: &str) -> anyhow::Result<()> {
+    let payload = serde_json::json!({
+        "context_uri": playlist_uri
+    });
+
+    let body = serde_json::to_vec(&payload)?;
+
+    let response = request(
+        Method::Put,
+        "https://api.spotify.com/v1/me/player/play",
+        access_token,
+        Some(&body),
+    )?;
+
+    if response.status != HTTP_NO_CONTENT {
+        anyhow::bail!(
+            "Spotify play-playlist request failed (HTTP {})",
+            response.status
+        );
+    }
+
+    Ok(())
+}
+
+pub(crate) fn get_playlists(access_token: &str) -> anyhow::Result<Vec<Playlist>> {
+    const MAX_PLAYLISTS: usize = 100;
+    let mut playlists: Vec<Playlist> = Vec::new();
+    let mut next_url = Some(String::from("https://api.spotify.com/v1/me/playlists"));
+
+    while let Some(url) = next_url {
+        let response = request(Method::Get, &url, access_token, None)?;
+
+        if response.status != HTTP_OK {
+            anyhow::bail!(
+                "Spotify playlists request failed (HTTP {})",
+                response.status
+            );
+        }
+
+        let page = serde_json::from_slice::<PlaylistsResponse>(&response.body)?;
+        let remaining = MAX_PLAYLISTS - playlists.len();
+        playlists.extend(page.items.into_iter().take(remaining));
+
+        if playlists.len() == MAX_PLAYLISTS {
+            break;
+        }
+
+        next_url = page.next;
+    }
+
+    Ok(playlists)
 }
