@@ -24,7 +24,7 @@ fn main() {
     let wifi_password = wifi_secrets.next().unwrap();
 
     // get spotify creds
-    let spotify_credentials = match serde_json::from_str::<spotify::auth::Credentials>(
+    let mut spotify_credentials = match serde_json::from_str::<spotify::auth::Credentials>(
         include_str!("../secrets/spotify.json"),
     ) {
         Ok(credentials) => credentials,
@@ -63,7 +63,7 @@ fn main() {
     };
 
     // obtain a Spotify access token using the saved refresh token
-    let _token_response = match refresh(&spotify_credentials) {
+    let token_response = match refresh(&spotify_credentials) {
         Ok(response) => {
             log::info!("Spotify access token obtained");
             response
@@ -73,6 +73,8 @@ fn main() {
             return;
         }
     };
+
+    let mut token_state = spotify::auth::TokenState::new(&mut spotify_credentials, token_response);
 
     // attempt a GET request
     let body = match http::get("https://httpbin.org/json") {
@@ -95,8 +97,26 @@ fn main() {
     };
 
     // keep the Wi-Fi driver alive and attempt recovery after disconnection
-    if let Err(error) = maintain_connection(&mut driver) {
-        log::error!("{:#}", error);
-        return;
+    let mut reconnect_state = wifi::ReconnectState::new(true);
+    loop {
+        if let Err(error) = maintain_connection(&mut driver, &mut reconnect_state) {
+            log::error!("{:#}", error);
+            return;
+        }
+
+        if driver.is_up().unwrap_or(false) && token_state.needs_refresh() {
+            match refresh(&spotify_credentials) {
+                Ok(response) => {
+                    token_state.update(&mut spotify_credentials, response);
+                    log::info!("Spotify access token renewed");
+                }
+                Err(error) => {
+                    log::error!("Spotify token renewal failed: {:#}", error);
+                    return;
+                }
+            }
+        }
+
+        std::thread::sleep(std::time::Duration::from_secs(1));
     }
 }

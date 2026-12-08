@@ -1,6 +1,7 @@
 use crate::http;
 use anyhow::Context;
 use esp_idf_svc::http::Method;
+use std::time::{Duration, Instant};
 
 #[derive(serde::Deserialize)]
 pub(crate) struct Credentials {
@@ -13,6 +14,34 @@ pub(crate) struct TokenResponse {
     access_token: String,
     expires_in: u64,
     refresh_token: Option<String>,
+}
+
+pub(crate) struct TokenState {
+    token_response: TokenResponse,
+    renewal_deadline: Instant,
+}
+
+impl TokenState {
+    pub(crate) fn new(credentials: &mut Credentials, token: TokenResponse) -> Self {
+        if let Some(new_refresh_token) = &token.refresh_token {
+            credentials.refresh_token = new_refresh_token.clone();
+        }
+
+        let refresh_at = Instant::now() + Duration::from_secs(token.expires_in.saturating_sub(60));
+
+        Self {
+            token_response: token,
+            renewal_deadline: refresh_at,
+        }
+    }
+
+    pub(crate) fn needs_refresh(&self) -> bool {
+        Instant::now() >= self.renewal_deadline
+    }
+
+    pub(crate) fn update(&mut self, credentials: &mut Credentials, token: TokenResponse) {
+        *self = Self::new(credentials, token);
+    }
 }
 
 pub(crate) fn refresh(credentials: &Credentials) -> anyhow::Result<TokenResponse> {
