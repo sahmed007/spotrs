@@ -1,11 +1,14 @@
 mod clock;
 mod http;
+mod spotify;
 mod wifi;
 use clock::synchronize;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use wifi::{connect, maintain_connection};
+
+use crate::spotify::auth::refresh;
 
 fn main() {
     // It is necessary to call this function once. Otherwise, some patches to the runtime
@@ -19,6 +22,17 @@ fn main() {
     let mut wifi_secrets = include_str!("../secrets/wifi.txt").lines();
     let wifi_ssid = wifi_secrets.next().unwrap();
     let wifi_password = wifi_secrets.next().unwrap();
+
+    // get spotify creds
+    let spotify_credentials = match serde_json::from_str::<spotify::auth::Credentials>(
+        include_str!("../secrets/spotify.json"),
+    ) {
+        Ok(credentials) => credentials,
+        Err(_) => {
+            log::error!("Could not parse Spotify credentials");
+            return;
+        }
+    };
 
     // obtain peripherals and attempt to use WIFI driver for connection
     let peripherals = Peripherals::take().unwrap();
@@ -42,6 +56,18 @@ fn main() {
     // attempt clock synchronization
     let _clock = match synchronize() {
         Ok(clock) => clock,
+        Err(error) => {
+            log::error!("{}", error);
+            return;
+        }
+    };
+
+    // obtain a Spotify access token using the saved refresh token
+    let _token_response = match refresh(&spotify_credentials) {
+        Ok(response) => {
+            log::info!("Spotify access token obtained");
+            response
+        }
         Err(error) => {
             log::error!("{}", error);
             return;
