@@ -74,7 +74,8 @@ fn main() {
         }
     };
 
-    let mut token_state = spotify::auth::TokenState::new(&mut spotify_credentials, token_response);
+    let token_state = spotify::auth::TokenState::new(&mut spotify_credentials, token_response);
+    let mut spotify_client = spotify::client::Client::new(spotify_credentials, token_state);
 
     // attempt a GET request
     let body = match http::get("https://httpbin.org/json") {
@@ -104,16 +105,10 @@ fn main() {
             return;
         }
 
-        if driver.is_up().unwrap_or(false) && token_state.needs_refresh() {
-            match refresh(&spotify_credentials) {
-                Ok(response) => {
-                    token_state.update(&mut spotify_credentials, response);
-                    log::info!("Spotify access token renewed");
-                }
-                Err(error) => {
-                    log::error!("Spotify token renewal failed: {:#}", error);
-                    return;
-                }
+        if driver.is_up().unwrap_or(false) {
+            if let Err(error) = spotify_client.refresh_if_needed() {
+                log::error!("Spotify token renewal failed: {:#}", error);
+                return;
             }
         }
 

@@ -35,6 +35,10 @@ impl TokenState {
         }
     }
 
+    pub(crate) fn access_token(&self) -> &str {
+        &self.token_response.access_token
+    }
+
     pub(crate) fn needs_refresh(&self) -> bool {
         Instant::now() >= self.renewal_deadline
     }

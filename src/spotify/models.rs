@@ -1,3 +1,12 @@
+#[derive(serde::Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub(crate) enum PlaybackItem {
+    Track(Track),
+    Episode(Episode),
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum RepeatMode {
     Off,
     Context,
@@ -7,12 +16,24 @@ pub(crate) enum RepeatMode {
 #[derive(serde::Deserialize)]
 pub(crate) struct Track {
     pub(crate) name: String,
+    pub(crate) artists: Vec<Artist>,
+    pub(crate) duration_ms: u64,
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct Episode {
+    pub(crate) name: String,
+    pub(crate) duration_ms: u64,
 }
 
 #[derive(serde::Deserialize)]
 pub(crate) struct PlaybackState {
+    pub(crate) device: Option<Device>,
     pub(crate) is_playing: bool,
-    pub(crate) item: Option<Track>,
+    pub(crate) item: Option<PlaybackItem>,
+    pub(crate) progress_ms: Option<u64>,
+    pub(crate) shuffle_state: bool,
+    pub(crate) repeat_state: RepeatMode,
 }
 
 #[derive(serde::Deserialize)]
@@ -21,6 +42,8 @@ pub(crate) struct Device {
     pub(crate) name: String,
     pub(crate) is_active: bool,
     pub(crate) is_restricted: bool,
+    pub(crate) supports_volume: bool,
+    pub(crate) volume_percent: Option<u8>,
 }
 
 #[derive(serde::Deserialize)]
@@ -30,13 +53,18 @@ pub(crate) struct DeviceResponse {
 
 #[derive(serde::Deserialize)]
 pub(crate) struct Playlist {
-    id: String,
-    name: String,
-    uri: String,
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) uri: String,
 }
 
 #[derive(serde::Deserialize)]
 pub(crate) struct PlaylistsResponse {
     pub(crate) items: Vec<Playlist>,
     pub(crate) next: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct Artist {
+    pub(crate) name: String,
 }
