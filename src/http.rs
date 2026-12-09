@@ -1,6 +1,6 @@
 use esp_idf_svc::http::client::{Configuration, EspHttpConnection};
 
-const MAX_BODY_BYTES: usize = 4096;
+const MAX_BODY_BYTES: usize = 16 * 1024;
 
 // create an HTTPS-capable connection using the ESP-IDF certificate bundle
 pub(crate) fn new_connection() -> anyhow::Result<EspHttpConnection> {

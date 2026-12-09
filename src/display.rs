@@ -16,6 +16,7 @@ use sh1106::mode::GraphicsMode;
 use sh1106::prelude::SpiInterface;
 use sh1106::Builder;
 
+use crate::spotify::models::PlaybackItem;
 use crate::state::{Screen, UiState};
 
 type Oled<'a> = GraphicsMode<
@@ -72,6 +73,14 @@ impl<'a> Display<'a> {
         })
     }
 
+    pub(crate) fn render(&mut self, state: &UiState) -> anyhow::Result<()> {
+        match state.screen {
+            Screen::NowPlaying => self.render_now_playing(state),
+            Screen::Playlists => self.show_text("PLAYLISTS"),
+            Screen::Settings => self.show_text("SETTINGS"),
+        }
+    }
+
     fn show_text(&mut self, text: &str) -> anyhow::Result<()> {
         self.oled.clear();
         let style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
@@ -87,11 +96,28 @@ impl<'a> Display<'a> {
         Ok(())
     }
 
-    pub(crate) fn render(&mut self, state: &UiState) -> anyhow::Result<()> {
-        match state.screen {
-            Screen::NowPlaying => self.show_text("NOW PLAYING"),
-            Screen::Playlists => self.show_text("PLAYLISTS"),
-            Screen::Settings => self.show_text("SETTINGS"),
-        }
+    fn render_now_playing(&mut self, state: &UiState) -> anyhow::Result<()> {
+        let Some(playback) = &state.playback else {
+            return self.show_text("No active playback");
+        };
+
+        let Some(item) = &playback.item else {
+            return self.show_text("No track or episode");
+        };
+
+        let (title, artist) = match item {
+            PlaybackItem::Track(track) => {
+                let artist = track
+                    .artists
+                    .iter()
+                    .map(|artist| artist.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                (track.name.as_str(), artist)
+            }
+            PlaybackItem::Episode(episode) => (episode.name.as_str(), String::from("Podcast")),
+        };
+
+        self.show_text(&format!("{title}\n\n{artist}"))
     }
 }

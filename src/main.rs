@@ -6,7 +6,7 @@ mod state;
 mod wifi;
 
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
@@ -42,8 +42,7 @@ fn run() -> anyhow::Result<()> {
             .map_err(|_| anyhow::anyhow!("Could not parse Spotify credentials"))?;
 
     let peripherals = Peripherals::take().context("Taking peripherals failed")?;
-    let system_event_loop =
-        EspSystemEventLoop::take().context("Initializing the system event loop failed")?;
+    let system_event_loop = EspSystemEventLoop::take().context("The system event loop failed")?;
     let nonvolatile_storage = EspDefaultNvsPartition::take().context("Initializing NVS failed")?;
     let pins = peripherals.pins;
 
@@ -58,7 +57,8 @@ fn run() -> anyhow::Result<()> {
     )
     .context("Display initialization failed")?;
 
-    let ui_state = UiState::new();
+    let mut ui_state = UiState::new();
+
     display
         .render(&ui_state)
         .context("Rendering the initial screen failed")?;
@@ -83,6 +83,8 @@ fn run() -> anyhow::Result<()> {
 
     // keep hardware and services alive while maintaining connectivity and tokens
     let mut reconnect_state = wifi::ReconnectState::new(true);
+    let poll_interval = Duration::from_secs(3);
+    let mut last_poll: Option<Instant> = None;
 
     loop {
         wifi::maintain_connection(&mut wifi_driver, &mut reconnect_state)
@@ -95,6 +97,21 @@ fn run() -> anyhow::Result<()> {
             spotify_client
                 .refresh_if_needed()
                 .context("Spotify token renewal failed")?;
+
+            if last_poll.map_or(true, |last| last.elapsed() >= poll_interval) {
+                match spotify_client.get_playback_state() {
+                    Ok(playback) => {
+                        ui_state.update_playback(playback);
+                        display.render(&ui_state)?;
+                    }
+                    Err(error) => {
+                        // Keep the last screen and try again on the next poll.
+                        log::warn!("Updating Spotify playback failed: {:#}", error);
+                    }
+                }
+                // Space requests from completion, including failed requests.
+                last_poll = Some(Instant::now());
+            }
         }
 
         thread::sleep(Duration::from_secs(1));
