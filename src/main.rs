@@ -39,7 +39,7 @@ fn main() {
     let system_event_loop = EspSystemEventLoop::take().unwrap();
     let nonvolatile_storage = EspDefaultNvsPartition::take().unwrap();
 
-    let mut driver = match connect(
+    let mut wifi_driver = match connect(
         peripherals.modem,
         system_event_loop,
         wifi_ssid,
@@ -100,12 +100,12 @@ fn main() {
     // keep the Wi-Fi driver alive and attempt recovery after disconnection
     let mut reconnect_state = wifi::ReconnectState::new(true);
     loop {
-        if let Err(error) = maintain_connection(&mut driver, &mut reconnect_state) {
+        if let Err(error) = maintain_connection(&mut wifi_driver, &mut reconnect_state) {
             log::error!("{:#}", error);
             return;
         }
 
-        if driver.is_up().unwrap_or(false) {
+        if wifi_driver.is_up().unwrap_or(false) {
             if let Err(error) = spotify_client.refresh_if_needed() {
                 log::error!("Spotify token renewal failed: {:#}", error);
                 return;
