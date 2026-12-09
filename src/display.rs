@@ -1,3 +1,4 @@
+use crate::state::{Screen, UiState};
 use anyhow::Ok;
 use embedded_graphics::{
     mono_font::{ascii::FONT_6X10, MonoTextStyle},
@@ -82,5 +83,13 @@ impl<'a> Display<'a> {
             .map_err(|error| anyhow::anyhow!("SH1106 flush: {:?}", error))?;
 
         Ok(())
+    }
+
+    pub(crate) fn render(&mut self, state: &UiState) -> anyhow::Result<()> {
+        match state.screen {
+            Screen::NowPlaying => self.show_text("NOW PLAYING"),
+            Screen::Playlists => self.show_text("PLAYLISTS"),
+            Screen::Settings => self.show_text("SETTINGS"),
+        }
     }
 }

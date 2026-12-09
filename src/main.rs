@@ -61,6 +61,13 @@ fn main() {
         return;
     }
 
+    let ui_state = state::UiState::new();
+
+    if let Err(error) = display.render(&ui_state) {
+        log::error!("Rendering screen failed: {:#}", error);
+        return;
+    }
+
     let mut wifi_driver = match connect(
         peripherals.modem,
         system_event_loop,
