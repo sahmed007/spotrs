@@ -1,0 +1,86 @@
+use anyhow::Ok;
+use embedded_graphics::{
+    mono_font::{ascii::FONT_6X10, MonoTextStyle},
+    pixelcolor::BinaryColor,
+    prelude::*,
+    text::{Baseline, Text},
+};
+use esp_idf_svc::hal::{
+    gpio::{AnyInputPin, AnyOutputPin, Gpio16, Gpio17, Gpio18, Gpio19, Gpio23, Output, PinDriver},
+    peripherals::Peripherals,
+    spi::{config::DriverConfig, SpiConfig, SpiDeviceDriver, SpiDriver, SPI2},
+    units::*,
+};
+use sh1106::prelude::SpiInterface;
+use sh1106::{mode::GraphicsMode, Builder};
+use std::{thread, time::Duration};
+
+type Oled<'a> = GraphicsMode<
+    SpiInterface<SpiDeviceDriver<'a, SpiDriver<'a>>, PinDriver<'a, Output>, PinDriver<'a, Output>>,
+>;
+
+pub(crate) struct Display<'a> {
+    oled: Oled<'a>,
+    _reset: PinDriver<'a, Output>,
+}
+
+impl<'a> Display<'a> {
+    pub(crate) fn init(
+        spi: SPI2<'a>,
+        clk: Gpio18<'a>,
+        mosi: Gpio23<'a>,
+        reset: Gpio16<'a>,
+        dc: Gpio17<'a>,
+        cs: Gpio19<'a>,
+    ) -> anyhow::Result<Self> {
+        let spi = SpiDeviceDriver::new_single(
+            spi,
+            clk,
+            mosi,
+            None::<AnyInputPin<'_>>,
+            None::<AnyOutputPin<'_>>,
+            &DriverConfig::default(),
+            &SpiConfig::new().baudrate(1.MHz().into()),
+        )?;
+
+        let mut dc = PinDriver::output(dc)?;
+        let mut cs = PinDriver::output(cs)?;
+        let mut reset = PinDriver::output(reset)?;
+
+        cs.set_high()?;
+        dc.set_low()?;
+
+        // RES is active-low. Allow power to settle, then pulse reset
+        reset.set_high()?;
+        thread::sleep(Duration::from_millis(100));
+        reset.set_low()?;
+        thread::sleep(Duration::from_millis(20));
+        reset.set_high()?;
+        thread::sleep(Duration::from_millis(100));
+
+        let mut oled: Oled<'a> = Builder::new().connect_spi(spi, dc, cs).into();
+        oled.init()
+            .map_err(|error| anyhow::anyhow!("SH1106 initialization: {:?}", error))?;
+        oled.clear();
+
+        Ok(Display {
+            oled,
+            _reset: reset,
+        })
+    }
+
+    pub(crate) fn show_text(&mut self, text: &str) -> anyhow::Result<()> {
+        self.oled.clear();
+        let style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
+
+        Text::with_baseline(text, Point::new(0, 0), style, Baseline::Top)
+            .draw(&mut self.oled)
+            .map_err(|error| anyhow::anyhow!("Drawing text: {:?}", error))?;
+
+        self.oled
+            .flush()
+            .map_err(|error| anyhow::anyhow!("SH1106 flush: {:?}", error))?;
+
+        Ok(())
+    }
+}

@@ -1,14 +1,15 @@
 mod clock;
+mod display;
 mod http;
 mod spotify;
+mod state;
 mod wifi;
+use crate::{display::Display, spotify::auth::refresh};
 use clock::synchronize;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use wifi::{connect, maintain_connection};
-
-use crate::spotify::auth::refresh;
 
 fn main() {
     // It is necessary to call this function once. Otherwise, some patches to the runtime
@@ -34,10 +35,31 @@ fn main() {
         }
     };
 
-    // obtain peripherals and attempt to use WIFI driver for connection
+    // obtain peripherals and attempt to use WIFI driver for connection along with SPI for OLED
     let peripherals = Peripherals::take().unwrap();
     let system_event_loop = EspSystemEventLoop::take().unwrap();
     let nonvolatile_storage = EspDefaultNvsPartition::take().unwrap();
+    let pins = peripherals.pins;
+
+    let mut display = match Display::init(
+        peripherals.spi2,
+        pins.gpio18,
+        pins.gpio23,
+        pins.gpio16,
+        pins.gpio17,
+        pins.gpio19,
+    ) {
+        Ok(display) => display,
+        Err(error) => {
+            log::error!("Display initialization failed: {:#}", error);
+            return;
+        }
+    };
+
+    if let Err(error) = display.show_text("Hello, SpotRS!") {
+        log::error!("Displaying text failed: {:#}", error);
+        return;
+    }
 
     let mut wifi_driver = match connect(
         peripherals.modem,
