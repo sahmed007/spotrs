@@ -1,4 +1,4 @@
-use crate::spotify::models::PlaybackState;
+use crate::spotify::models::{PlaybackState, Playlist};
 
 pub(crate) enum Screen {
     NowPlaying,
@@ -9,6 +9,8 @@ pub(crate) enum Screen {
 pub(crate) struct UiState {
     pub(crate) screen: Screen,
     pub(crate) playback: Option<PlaybackState>,
+    pub(crate) playlists: Vec<Playlist>,
+    pub(crate) selected_playlist: usize,
 }
 
 impl UiState {
@@ -16,10 +18,29 @@ impl UiState {
         Self {
             screen: Screen::NowPlaying,
             playback: None,
+            playlists: Vec::new(),
+            selected_playlist: 0,
         }
     }
 
     pub(crate) fn update_playback(&mut self, playback: Option<PlaybackState>) {
         self.playback = playback;
+    }
+
+    pub(crate) fn select_next_playlist(&mut self) {
+        if self.selected_playlist < self.playlists.len().saturating_sub(1) {
+            self.selected_playlist += 1;
+        }
+    }
+
+    pub(crate) fn update_playlists(&mut self, playlists: Vec<Playlist>) {
+        self.playlists = playlists;
+        self.selected_playlist = 0;
+    }
+
+    pub(crate) fn select_previous_playlist(&mut self) {
+        if self.selected_playlist > 0 {
+            self.selected_playlist -= 1;
+        }
     }
 }

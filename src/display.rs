@@ -1,11 +1,17 @@
+#[path = "display/icons.rs"]
+mod icons;
+#[path = "display/marquee.rs"]
+mod marquee;
+#[path = "display/now_playing.rs"]
+mod now_playing;
+#[path = "display/playlists.rs"]
+mod playlists;
+#[path = "display/text.rs"]
+mod text;
+
 use std::thread;
 use std::time::Duration;
 
-use embedded_graphics::mono_font::ascii::FONT_6X10;
-use embedded_graphics::mono_font::MonoTextStyle;
-use embedded_graphics::pixelcolor::BinaryColor;
-use embedded_graphics::prelude::*;
-use embedded_graphics::text::{Baseline, Text};
 use esp_idf_svc::hal::gpio::{
     AnyInputPin, AnyOutputPin, Gpio16, Gpio17, Gpio18, Gpio19, Gpio23, Output, PinDriver,
 };
@@ -16,8 +22,9 @@ use sh1106::mode::GraphicsMode;
 use sh1106::prelude::SpiInterface;
 use sh1106::Builder;
 
-use crate::spotify::models::PlaybackItem;
 use crate::state::{Screen, UiState};
+
+const SCREEN_WIDTH: u32 = 128;
 
 type Oled<'a> = GraphicsMode<
     SpiInterface<SpiDeviceDriver<'a, SpiDriver<'a>>, PinDriver<'a, Output>, PinDriver<'a, Output>>,
@@ -25,6 +32,8 @@ type Oled<'a> = GraphicsMode<
 
 pub(crate) struct Display<'a> {
     oled: Oled<'a>,
+    title_scroll: marquee::Marquee,
+    artist_scroll: marquee::Marquee,
     _reset: PinDriver<'a, Output>,
 }
 
@@ -54,70 +63,46 @@ impl<'a> Display<'a> {
         cs.set_high()?;
         dc.set_low()?;
 
-        // RES is active-low. Allow power to settle, then pulse reset
+        // reset is active-low; allow power to settle, then pulse reset
         reset.set_high()?;
         thread::sleep(Duration::from_millis(100));
+
         reset.set_low()?;
         thread::sleep(Duration::from_millis(20));
+
         reset.set_high()?;
         thread::sleep(Duration::from_millis(100));
 
         let mut oled: Oled<'a> = Builder::new().connect_spi(spi, dc, cs).into();
+
         oled.init()
             .map_err(|error| anyhow::anyhow!("SH1106 initialization: {:?}", error))?;
+
         oled.clear();
 
         Ok(Display {
             oled,
             _reset: reset,
+            title_scroll: marquee::Marquee::default(),
+            artist_scroll: marquee::Marquee::default(),
         })
     }
 
     pub(crate) fn render(&mut self, state: &UiState) -> anyhow::Result<()> {
+        self.oled.clear();
+
         match state.screen {
-            Screen::NowPlaying => self.render_now_playing(state),
-            Screen::Playlists => self.show_text("PLAYLISTS"),
-            Screen::Settings => self.show_text("SETTINGS"),
+            Screen::NowPlaying => self.draw_now_playing(state.playback.as_ref())?,
+            Screen::Playlists => self.draw_playlists(state)?,
+            Screen::Settings => self.draw_line("SETTINGS", 0)?,
         }
+
+        self.flush()
     }
 
-    fn show_text(&mut self, text: &str) -> anyhow::Result<()> {
-        self.oled.clear();
-        let style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
-
-        Text::with_baseline(text, Point::new(0, 0), style, Baseline::Top)
-            .draw(&mut self.oled)
-            .map_err(|error| anyhow::anyhow!("Drawing text: {:?}", error))?;
-
+    fn flush(&mut self) -> anyhow::Result<()> {
         self.oled
             .flush()
-            .map_err(|error| anyhow::anyhow!("SH1106 flush: {:?}", error))?;
-
-        Ok(())
-    }
-
-    fn render_now_playing(&mut self, state: &UiState) -> anyhow::Result<()> {
-        let Some(playback) = &state.playback else {
-            return self.show_text("No active playback");
-        };
-
-        let Some(item) = &playback.item else {
-            return self.show_text("No track or episode");
-        };
-
-        let (title, artist) = match item {
-            PlaybackItem::Track(track) => {
-                let artist = track
-                    .artists
-                    .iter()
-                    .map(|artist| artist.name.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                (track.name.as_str(), artist)
-            }
-            PlaybackItem::Episode(episode) => (episode.name.as_str(), String::from("Podcast")),
-        };
-
-        self.show_text(&format!("{title}\n\n{artist}"))
+            .map_err(|error| anyhow::anyhow!("SH1106 flush: {:?}", error))
     }
 }

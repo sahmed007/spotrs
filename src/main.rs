@@ -19,7 +19,7 @@ use crate::spotify::client::Client;
 use crate::state::UiState;
 
 fn main() {
-    // Link the ESP-IDF runtime patches and initialize logging before startup.
+    // link the ESP-IDF runtime patches and initialize logging before startup
     esp_idf_svc::sys::link_patches();
     esp_idf_svc::log::EspLogger::initialize_default();
 
@@ -102,18 +102,20 @@ fn run() -> anyhow::Result<()> {
                 match spotify_client.get_playback_state() {
                     Ok(playback) => {
                         ui_state.update_playback(playback);
-                        display.render(&ui_state)?;
                     }
                     Err(error) => {
-                        // Keep the last screen and try again on the next poll.
+                        // keep the last screen and try again on the next poll
                         log::warn!("Updating Spotify playback failed: {:#}", error);
                     }
                 }
-                // Space requests from completion, including failed requests.
+                // space requests from completion, including failed requests
                 last_poll = Some(Instant::now());
             }
         }
 
-        thread::sleep(Duration::from_secs(1));
+        // animate text locally between Spotify requests
+        display.render(&ui_state)?;
+
+        thread::sleep(Duration::from_millis(50));
     }
 }
