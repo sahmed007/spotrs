@@ -1,20 +1,22 @@
-use crate::state::{Screen, UiState};
-use anyhow::Ok;
-use embedded_graphics::{
-    mono_font::{ascii::FONT_6X10, MonoTextStyle},
-    pixelcolor::BinaryColor,
-    prelude::*,
-    text::{Baseline, Text},
+use std::thread;
+use std::time::Duration;
+
+use embedded_graphics::mono_font::ascii::FONT_6X10;
+use embedded_graphics::mono_font::MonoTextStyle;
+use embedded_graphics::pixelcolor::BinaryColor;
+use embedded_graphics::prelude::*;
+use embedded_graphics::text::{Baseline, Text};
+use esp_idf_svc::hal::gpio::{
+    AnyInputPin, AnyOutputPin, Gpio16, Gpio17, Gpio18, Gpio19, Gpio23, Output, PinDriver,
 };
-use esp_idf_svc::hal::{
-    gpio::{AnyInputPin, AnyOutputPin, Gpio16, Gpio17, Gpio18, Gpio19, Gpio23, Output, PinDriver},
-    peripherals::Peripherals,
-    spi::{config::DriverConfig, SpiConfig, SpiDeviceDriver, SpiDriver, SPI2},
-    units::*,
-};
+use esp_idf_svc::hal::spi::config::DriverConfig;
+use esp_idf_svc::hal::spi::{SpiConfig, SpiDeviceDriver, SpiDriver, SPI2};
+use esp_idf_svc::hal::units::*;
+use sh1106::mode::GraphicsMode;
 use sh1106::prelude::SpiInterface;
-use sh1106::{mode::GraphicsMode, Builder};
-use std::{thread, time::Duration};
+use sh1106::Builder;
+
+use crate::state::{Screen, UiState};
 
 type Oled<'a> = GraphicsMode<
     SpiInterface<SpiDeviceDriver<'a, SpiDriver<'a>>, PinDriver<'a, Output>, PinDriver<'a, Output>>,
@@ -70,7 +72,7 @@ impl<'a> Display<'a> {
         })
     }
 
-    pub(crate) fn show_text(&mut self, text: &str) -> anyhow::Result<()> {
+    fn show_text(&mut self, text: &str) -> anyhow::Result<()> {
         self.oled.clear();
         let style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
 

@@ -1,30 +1,6 @@
-use anyhow::Context;
 use esp_idf_svc::http::client::{Configuration, EspHttpConnection};
-use esp_idf_svc::http::Method;
 
 const MAX_BODY_BYTES: usize = 4096;
-
-pub(crate) fn get(url: &str) -> anyhow::Result<Vec<u8>> {
-    let mut http_client = new_connection()?;
-
-    // initiate a HTTP request
-    http_client
-        .initiate_request(Method::Get, url, &[])
-        .context("Preparing HTTP request initiation failed")?;
-
-    // initiate a HTTP response
-    http_client
-        .initiate_response()
-        .context("Preparing HTTP response capture failed")?;
-
-    let response_status = http_client.status();
-    log::info!("Status: {}", response_status);
-
-    let body = read_body(&mut http_client)?;
-
-    log::info!("Received {} body bytes", body.len());
-    Ok(body)
-}
 
 // create an HTTPS-capable connection using the ESP-IDF certificate bundle
 pub(crate) fn new_connection() -> anyhow::Result<EspHttpConnection> {

@@ -1,6 +1,7 @@
-use esp_idf_svc::sntp::{EspSntp, SyncStatus};
 use std::time::Duration;
 use std::{thread, time};
+
+use esp_idf_svc::sntp::{EspSntp, SyncStatus};
 
 pub(crate) fn synchronize() -> anyhow::Result<EspSntp<'static>> {
     let sntp = EspSntp::new_default()?;

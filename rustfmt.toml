@@ -1,0 +1,20 @@
+# Match Cargo.toml and use consistent formatting across editors.
+edition = "2021"
+max_width = 100
+hard_tabs = false
+tab_spaces = 4
+newline_style = "Unix"
+
+# Sort within existing groups. Keep mod declarations before use declarations
+# in source files; rustfmt does not move them into separate sections.
+reorder_imports = true
+reorder_modules = true
+
+# Avoid deeply nested import trees (requires nightly rustfmt).
+imports_granularity = "Module"
+group_imports = "StdExternalCrate"
+
+# Prefer readable wrapping and shorthand when field and variable names match.
+use_small_heuristics = "Default"
+use_field_init_shorthand = true
+use_try_shorthand = true

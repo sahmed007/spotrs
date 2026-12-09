@@ -1,10 +1,9 @@
+use std::time::{Duration, Instant};
+
+use esp_idf_svc::eventloop::{EspEventLoop, System};
+use esp_idf_svc::hal::modem::Modem;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use esp_idf_svc::wifi::{BlockingWifi, ClientConfiguration, Configuration, EspWifi};
-use esp_idf_svc::{
-    eventloop::{EspEventLoop, System},
-    hal::modem::Modem,
-};
-use std::time::{Duration, Instant};
 
 const CONNECTION_ATTEMPT_LIMIT: u8 = 5;
 

@@ -1,19 +1,19 @@
 // standalone SH1106 SPI display test
 // run with: cargo build --example oled_hello
-use embedded_graphics::{
-    mono_font::{ascii::FONT_6X10, MonoTextStyle},
-    pixelcolor::BinaryColor,
-    prelude::*,
-    text::{Baseline, Text},
-};
-use esp_idf_svc::hal::{
-    gpio::{AnyInputPin, AnyOutputPin, PinDriver},
-    peripherals::Peripherals,
-    spi::{config::DriverConfig, SpiConfig, SpiDeviceDriver},
-    units::*,
-};
-use sh1106::{mode::GraphicsMode, Builder};
-use std::{thread, time::Duration};
+use embedded_graphics::mono_font::ascii::FONT_6X10;
+use embedded_graphics::mono_font::MonoTextStyle;
+use embedded_graphics::pixelcolor::BinaryColor;
+use embedded_graphics::prelude::*;
+use embedded_graphics::text::{Baseline, Text};
+use esp_idf_svc::hal::gpio::{AnyInputPin, AnyOutputPin, PinDriver};
+use esp_idf_svc::hal::peripherals::Peripherals;
+use esp_idf_svc::hal::spi::config::DriverConfig;
+use esp_idf_svc::hal::spi::{SpiConfig, SpiDeviceDriver};
+use esp_idf_svc::hal::units::*;
+use sh1106::mode::GraphicsMode;
+use sh1106::Builder;
+use std::thread;
+use std::time::Duration;
 
 fn main() {
     esp_idf_svc::sys::link_patches();

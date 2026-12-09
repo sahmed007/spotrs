@@ -1,12 +1,14 @@
+use std::time::{Duration, Instant};
+
+use anyhow::Context;
+use esp_idf_svc::http::Method;
+
 use super::auth::{self, Credentials, TokenState};
 use super::models::{
     Device, DeviceResponse, PlaybackState, Playlist, PlaylistsResponse, RepeatMode,
 };
 use crate::http;
 use crate::http::read_body;
-use anyhow::Context;
-use esp_idf_svc::http::Method;
-use std::time::{Duration, Instant};
 
 const HTTP_OK: u16 = 200;
 const HTTP_NO_CONTENT: u16 = 204;

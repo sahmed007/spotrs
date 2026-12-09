@@ -4,143 +4,99 @@ mod http;
 mod spotify;
 mod state;
 mod wifi;
-use crate::{display::Display, spotify::auth::refresh};
-use clock::synchronize;
+
+use std::thread;
+use std::time::Duration;
+
+use anyhow::Context;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
-use wifi::{connect, maintain_connection};
+
+use crate::display::Display;
+use crate::spotify::auth::{refresh, Credentials, TokenState};
+use crate::spotify::client::Client;
+use crate::state::UiState;
 
 fn main() {
-    // It is necessary to call this function once. Otherwise, some patches to the runtime
-    // implemented by esp-idf-sys might not link properly. See https://github.com/esp-rs/esp-idf-template/issues/71
+    // Link the ESP-IDF runtime patches and initialize logging before startup.
     esp_idf_svc::sys::link_patches();
-
-    // Bind the log crate to the ESP Logging facilities
     esp_idf_svc::log::EspLogger::initialize_default();
 
-    // get secrets
+    if let Err(error) = run() {
+        log::error!("SpotRS stopped: {:#}", error);
+    }
+}
+
+fn run() -> anyhow::Result<()> {
+    // load embedded configuration without logging credential contents
     let mut wifi_secrets = include_str!("../secrets/wifi.txt").lines();
-    let wifi_ssid = wifi_secrets.next().unwrap();
-    let wifi_password = wifi_secrets.next().unwrap();
+    let wifi_ssid = wifi_secrets.next().context("Wi-Fi SSID line is missing")?;
 
-    // get spotify creds
-    let mut spotify_credentials = match serde_json::from_str::<spotify::auth::Credentials>(
-        include_str!("../secrets/spotify.json"),
-    ) {
-        Ok(credentials) => credentials,
-        Err(_) => {
-            log::error!("Could not parse Spotify credentials");
-            return;
-        }
-    };
+    let wifi_password = wifi_secrets
+        .next()
+        .context("Wi-Fi password line is missing")?;
 
-    // obtain peripherals and attempt to use WIFI driver for connection along with SPI for OLED
-    let peripherals = Peripherals::take().unwrap();
-    let system_event_loop = EspSystemEventLoop::take().unwrap();
-    let nonvolatile_storage = EspDefaultNvsPartition::take().unwrap();
+    let mut spotify_credentials =
+        serde_json::from_str::<Credentials>(include_str!("../secrets/spotify.json"))
+            .map_err(|_| anyhow::anyhow!("Could not parse Spotify credentials"))?;
+
+    let peripherals = Peripherals::take().context("Taking peripherals failed")?;
+    let system_event_loop =
+        EspSystemEventLoop::take().context("Initializing the system event loop failed")?;
+    let nonvolatile_storage = EspDefaultNvsPartition::take().context("Initializing NVS failed")?;
     let pins = peripherals.pins;
 
-    let mut display = match Display::init(
+    // render the initial screen before connecting to the network
+    let mut display = Display::init(
         peripherals.spi2,
         pins.gpio18,
         pins.gpio23,
         pins.gpio16,
         pins.gpio17,
         pins.gpio19,
-    ) {
-        Ok(display) => display,
-        Err(error) => {
-            log::error!("Display initialization failed: {:#}", error);
-            return;
-        }
-    };
+    )
+    .context("Display initialization failed")?;
 
-    if let Err(error) = display.show_text("Hello, SpotRS!") {
-        log::error!("Displaying text failed: {:#}", error);
-        return;
-    }
+    let ui_state = UiState::new();
+    display
+        .render(&ui_state)
+        .context("Rendering the initial screen failed")?;
 
-    let ui_state = state::UiState::new();
-
-    if let Err(error) = display.render(&ui_state) {
-        log::error!("Rendering screen failed: {:#}", error);
-        return;
-    }
-
-    let mut wifi_driver = match connect(
+    let mut wifi_driver = wifi::connect(
         peripherals.modem,
         system_event_loop,
         wifi_ssid,
         wifi_password,
         nonvolatile_storage,
-    ) {
-        Ok(driver) => driver,
-        Err(error) => {
-            log::error!("{}", error);
-            return;
-        }
-    };
+    )
+    .context("Wi-Fi connection failed")?;
 
-    // attempt clock synchronization
-    let _clock = match synchronize() {
-        Ok(clock) => clock,
-        Err(error) => {
-            log::error!("{}", error);
-            return;
-        }
-    };
+    // keep the SNTP service alive for ongoing clock synchronization
+    let _clock = clock::synchronize().context("Clock synchronization failed")?;
 
-    // obtain a Spotify access token using the saved refresh token
-    let token_response = match refresh(&spotify_credentials) {
-        Ok(response) => {
-            log::info!("Spotify access token obtained");
-            response
-        }
-        Err(error) => {
-            log::error!("{}", error);
-            return;
-        }
-    };
+    let token_response =
+        refresh(&spotify_credentials).context("Obtaining a Spotify access token failed")?;
 
-    let token_state = spotify::auth::TokenState::new(&mut spotify_credentials, token_response);
-    let mut spotify_client = spotify::client::Client::new(spotify_credentials, token_state);
+    let token_state = TokenState::new(&mut spotify_credentials, token_response);
+    let mut spotify_client = Client::new(spotify_credentials, token_state);
 
-    // attempt a GET request
-    let body = match http::get("https://httpbin.org/json") {
-        Ok(response) => response,
-        Err(error) => {
-            log::error!("{:#}", error);
-            return;
-        }
-    };
-
-    let _parsed_json = match serde_json::from_slice::<serde_json::Value>(&body) {
-        Ok(json) => {
-            log::info!("{}", json);
-            json
-        }
-        Err(error) => {
-            log::error!("{}", error);
-            return;
-        }
-    };
-
-    // keep the Wi-Fi driver alive and attempt recovery after disconnection
+    // keep hardware and services alive while maintaining connectivity and tokens
     let mut reconnect_state = wifi::ReconnectState::new(true);
+
     loop {
-        if let Err(error) = maintain_connection(&mut wifi_driver, &mut reconnect_state) {
-            log::error!("{:#}", error);
-            return;
+        wifi::maintain_connection(&mut wifi_driver, &mut reconnect_state)
+            .context("Wi-Fi recovery failed")?;
+
+        if wifi_driver
+            .is_up()
+            .context("Checking network readiness failed")?
+        {
+            spotify_client
+                .refresh_if_needed()
+                .context("Spotify token renewal failed")?;
         }
 
-        if wifi_driver.is_up().unwrap_or(false) {
-            if let Err(error) = spotify_client.refresh_if_needed() {
-                log::error!("Spotify token renewal failed: {:#}", error);
-                return;
-            }
-        }
-
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        thread::sleep(Duration::from_secs(1));
     }
 }

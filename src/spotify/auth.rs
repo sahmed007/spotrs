@@ -1,7 +1,9 @@
-use crate::http;
+use std::time::{Duration, Instant};
+
 use anyhow::Context;
 use esp_idf_svc::http::Method;
-use std::time::{Duration, Instant};
+
+use crate::http;
 
 #[derive(serde::Deserialize)]
 pub(crate) struct Credentials {
