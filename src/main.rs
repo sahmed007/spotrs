@@ -15,9 +15,10 @@ use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 
 use crate::display::Display;
+use crate::input::{Button, ButtonEvent, Inputs};
 use crate::spotify::auth::{refresh, Credentials, TokenState};
 use crate::spotify::client::Client;
-use crate::state::UiState;
+use crate::state::{Screen, UiState};
 
 fn main() {
     // link the ESP-IDF runtime patches and initialize logging before startup
@@ -46,6 +47,9 @@ fn run() -> anyhow::Result<()> {
     let system_event_loop = EspSystemEventLoop::take().context("The system event loop failed")?;
     let nonvolatile_storage = EspDefaultNvsPartition::take().context("Initializing NVS failed")?;
     let pins = peripherals.pins;
+
+    let mut inputs = Inputs::new(pins.gpio25, pins.gpio26, pins.gpio27, pins.gpio33)
+        .context("Button initialization failed")?;
 
     // render the initial screen before connecting to the network
     let mut display = Display::init(
@@ -88,6 +92,22 @@ fn run() -> anyhow::Result<()> {
     let mut last_poll: Option<Instant> = None;
 
     loop {
+        for event in inputs.poll().into_iter().flatten() {
+            match event {
+                ButtonEvent::Pressed(Button::Menu) => ui_state.next_screen(),
+                ButtonEvent::Pressed(Button::Previous) if ui_state.screen == Screen::Playlists => {
+                    ui_state.select_previous_playlist();
+                }
+                ButtonEvent::Pressed(Button::Next) if ui_state.screen == Screen::Playlists => {
+                    ui_state.select_next_playlist();
+                }
+                _ => {}
+            }
+        }
+
+        // show navigation changes before starting any network requests
+        display.render(&ui_state)?;
+
         wifi::maintain_connection(&mut wifi_driver, &mut reconnect_state)
             .context("Wi-Fi recovery failed")?;
 
@@ -120,6 +140,6 @@ fn run() -> anyhow::Result<()> {
         // animate text locally between Spotify requests
         display.render(&ui_state)?;
 
-        thread::sleep(Duration::from_millis(50));
+        thread::sleep(Duration::from_millis(5));
     }
 }

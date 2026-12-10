@@ -29,6 +29,14 @@ impl UiState {
         }
     }
 
+    pub(crate) fn next_screen(&mut self) {
+        self.screen = match self.screen {
+            Screen::NowPlaying => Screen::Playlists,
+            Screen::Playlists => Screen::Settings,
+            Screen::Settings => Screen::NowPlaying,
+        };
+    }
+
     pub(crate) fn update_playback(&mut self, playback: Option<PlaybackState>) {
         self.playback = playback;
     }
