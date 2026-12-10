@@ -1,11 +1,11 @@
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(crate) enum PlaybackItem {
     Track(Track),
     Episode(Episode),
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum RepeatMode {
     Off,
@@ -13,26 +13,26 @@ pub(crate) enum RepeatMode {
     Track,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 pub(crate) struct Track {
     pub(crate) name: String,
     pub(crate) artists: Vec<Artist>,
     pub(crate) duration_ms: u64,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 pub(crate) struct Episode {
     pub(crate) name: String,
     pub(crate) duration_ms: u64,
     pub(crate) show: Option<Show>,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 pub(crate) struct Show {
     pub(crate) name: String,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 pub(crate) struct PlaybackState {
     pub(crate) device: Option<Device>,
     pub(crate) is_playing: bool,
@@ -42,7 +42,7 @@ pub(crate) struct PlaybackState {
     pub(crate) repeat_state: RepeatMode,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 pub(crate) struct Device {
     pub(crate) id: Option<String>,
     pub(crate) name: String,
@@ -52,25 +52,25 @@ pub(crate) struct Device {
     pub(crate) volume_percent: Option<u8>,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 pub(crate) struct DeviceResponse {
     pub(crate) devices: Vec<Device>,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 pub(crate) struct Playlist {
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) uri: String,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 pub(crate) struct PlaylistsResponse {
     pub(crate) items: Vec<Playlist>,
     pub(crate) next: Option<String>,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Deserialize)]
 pub(crate) struct Artist {
     pub(crate) name: String,
 }

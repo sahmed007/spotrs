@@ -1,7 +1,7 @@
 use super::{icons, Display};
 use crate::state::UiState;
 
-const ROWS_PER_PAGE: usize = 4;
+pub(super) const ROWS_PER_PAGE: usize = 4;
 
 impl Display<'_> {
     pub(super) fn draw_playlists(&mut self, state: &UiState) -> anyhow::Result<()> {

@@ -12,6 +12,7 @@ use super::Display;
 pub(super) struct Marquee {
     text: String,
     started_at: Option<Instant>,
+    drawn_x: Option<i32>,
 }
 
 impl Marquee {
@@ -37,22 +38,31 @@ impl Marquee {
 
         (phase.saturating_sub(1200) / 50) as i32
     }
+
+    fn x(&self) -> i32 {
+        let width = self.text.chars().count() as i32 * 6;
+        if width <= 128 {
+            (128 - width) / 2
+        } else {
+            -self.offset(width)
+        }
+    }
+
+    pub(super) fn needs_redraw(&self) -> bool {
+        self.drawn_x != Some(self.x())
+    }
 }
 
 impl Display<'_> {
     pub(super) fn draw_marquee(&mut self, title: bool, y: i32) -> anyhow::Result<()> {
         let marquee = if title {
-            &self.title_scroll
+            &mut self.title_scroll
         } else {
-            &self.artist_scroll
+            &mut self.artist_scroll
         };
         let width = marquee.text.chars().count() as i32 * 6;
         let style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
-        let x = if width <= 128 {
-            (128 - width) / 2
-        } else {
-            -marquee.offset(width)
-        };
+        let x = marquee.x();
 
         Text::with_baseline(&marquee.text, Point::new(x, y), style, Baseline::Top)
             .draw(&mut self.oled)
@@ -69,6 +79,7 @@ impl Display<'_> {
             .map_err(|error| anyhow::anyhow!("Drawing scrolling text: {:?}", error))?;
         }
 
+        marquee.drawn_x = Some(x);
         Ok(())
     }
 }

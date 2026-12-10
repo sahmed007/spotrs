@@ -1,11 +1,13 @@
 use crate::spotify::models::{PlaybackState, Playlist};
 
+#[derive(Clone, PartialEq)]
 pub(crate) enum Screen {
     NowPlaying,
     Playlists,
     Settings,
 }
 
+#[derive(Clone, PartialEq)]
 pub(crate) struct UiState {
     pub(crate) screen: Screen,
     pub(crate) playback: Option<PlaybackState>,

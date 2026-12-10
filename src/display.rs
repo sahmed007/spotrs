@@ -1,3 +1,5 @@
+#[path = "display/frame.rs"]
+mod frame;
 #[path = "display/header.rs"]
 mod header;
 #[path = "display/icons.rs"]
@@ -14,8 +16,9 @@ mod settings;
 mod text;
 
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use anyhow::Ok;
 use esp_idf_svc::hal::gpio::{
     AnyInputPin, AnyOutputPin, Gpio16, Gpio17, Gpio18, Gpio19, Gpio23, Output, PinDriver,
 };
@@ -39,6 +42,8 @@ pub(crate) struct Display<'a> {
     title_scroll: marquee::Marquee,
     artist_scroll: marquee::Marquee,
     _reset: PinDriver<'a, Output>,
+    last_render: Option<Instant>,
+    last_frame: Option<frame::Frame>,
 }
 
 impl<'a> Display<'a> {
@@ -89,10 +94,33 @@ impl<'a> Display<'a> {
             _reset: reset,
             title_scroll: marquee::Marquee::default(),
             artist_scroll: marquee::Marquee::default(),
+            last_render: None,
+            last_frame: None,
         })
     }
 
     pub(crate) fn render(&mut self, state: &UiState) -> anyhow::Result<()> {
+        if let Some(last) = self.last_render {
+            if last.elapsed() < Duration::from_millis(50) {
+                return Ok(());
+            }
+        }
+
+        let frame = frame::Frame::from_state(state);
+        let scrolling_changed = matches!(state.screen, Screen::NowPlaying)
+            && state
+                .playback
+                .as_ref()
+                .and_then(|p| p.item.as_ref())
+                .is_some()
+            && (self.title_scroll.needs_redraw() || self.artist_scroll.needs_redraw());
+
+        if self.last_frame.as_ref() == Some(&frame) && !scrolling_changed {
+            return Ok(());
+        }
+
+        // invalidate before drawing so a failed draw or flush is retried
+        self.last_frame = None;
         self.oled.clear();
 
         match state.screen {
@@ -101,7 +129,10 @@ impl<'a> Display<'a> {
             Screen::Settings => self.draw_settings(state)?,
         }
 
-        self.flush()
+        self.flush()?;
+        self.last_frame = Some(frame);
+        self.last_render = Some(Instant::now());
+        Ok(())
     }
 
     fn flush(&mut self) -> anyhow::Result<()> {
