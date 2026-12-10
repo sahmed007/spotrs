@@ -1,6 +1,7 @@
 mod clock;
 mod display;
 mod http;
+mod input;
 mod spotify;
 mod state;
 mod wifi;
