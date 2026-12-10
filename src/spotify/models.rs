@@ -24,6 +24,12 @@ pub(crate) struct Track {
 pub(crate) struct Episode {
     pub(crate) name: String,
     pub(crate) duration_ms: u64,
+    pub(crate) show: Option<Show>,
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct Show {
+    pub(crate) name: String,
 }
 
 #[derive(serde::Deserialize)]

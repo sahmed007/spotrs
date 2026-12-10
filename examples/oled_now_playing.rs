@@ -72,6 +72,49 @@ fn run() -> anyhow::Result<()> {
             show(&mut display, &state, seconds)?;
         }
 
+        // preview podcast metadata through the same parser used for live responses
+        let podcast = serde_json::from_value::<models::PlaybackState>(serde_json::json!({
+            "device": {
+                "id": null,
+                "name": "Demo speaker",
+                "is_active": true,
+                "is_restricted": false,
+                "supports_volume": true,
+                "volume_percent": 45
+            },
+            "is_playing": true,
+            "item": {
+                "type": "episode",
+                "name": "Inside the Circuit",
+                "duration_ms": 1800000,
+                "show": { "name": "The Maker Podcast" }
+            },
+            "progress_ms": null,
+            "shuffle_state": false,
+            "repeat_state": "off"
+        }))?;
+        state.update_playback(Some(podcast));
+        show(&mut display, &state, 8)?;
+
+        if let Some(playback) = state.playback.as_mut() {
+            playback.is_playing = false;
+            if let Some(models::PlaybackItem::Episode(episode)) = playback.item.as_mut() {
+                episode.name = "How tiny devices connect to the wider world".to_owned();
+                episode.show = Some(models::Show {
+                    name: "Conversations about electronics and software".to_owned(),
+                });
+            }
+        }
+        show(&mut display, &state, 25)?;
+
+        // missing show metadata falls back to the podcast label
+        if let Some(playback) = state.playback.as_mut() {
+            if let Some(models::PlaybackItem::Episode(episode)) = playback.item.as_mut() {
+                episode.show = None;
+            }
+        }
+        show(&mut display, &state, 4)?;
+
         state.update_playback(None);
         show(&mut display, &state, 3)?;
     }

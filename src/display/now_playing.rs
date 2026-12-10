@@ -1,4 +1,4 @@
-use super::icons::{MUSIC_NOTE, NEXT_TRACK, PAUSE, PLAY, PREVIOUS_TRACK};
+use super::icons::{MICROPHONE, MUSIC_NOTE, NEXT_TRACK, PAUSE, PLAY, PREVIOUS_TRACK};
 use super::Display;
 use crate::spotify::models::{PlaybackItem, PlaybackState};
 
@@ -30,7 +30,16 @@ impl Display<'_> {
                     .collect::<Vec<_>>()
                     .join(", "),
             ),
-            PlaybackItem::Episode(episode) => (episode.name.as_str(), String::from("Podcast")),
+            PlaybackItem::Episode(episode) => (
+                episode.name.as_str(),
+                episode
+                    .show
+                    .as_ref()
+                    .map(|show| show.name.as_str())
+                    .filter(|name| !name.trim().is_empty())
+                    .unwrap_or("Podcast")
+                    .to_owned(),
+            ),
         };
 
         self.title_scroll.update(title);
@@ -42,9 +51,11 @@ impl Display<'_> {
     }
 
     fn draw_header(&mut self, playback: Option<&PlaybackState>) -> anyhow::Result<()> {
-        // place the music note beside the fixed header
-        self.draw_icon(1, 1, MUSIC_NOTE)?;
-        self.draw_text_at("SPOTRS", 14, 0)?;
+        match playback.and_then(|state| state.item.as_ref()) {
+            Some(PlaybackItem::Track(_)) => self.draw_icon(1, 1, MUSIC_NOTE)?,
+            Some(PlaybackItem::Episode(_)) => self.draw_icon(1, 1, MICROPHONE)?,
+            None => {}
+        }
 
         let volume = playback
             .and_then(|state| state.device.as_ref())
@@ -52,18 +63,17 @@ impl Display<'_> {
             .map(|percent| format!("{percent}%"))
             .unwrap_or_else(|| String::from("--%"));
 
-        self.draw_text_at(&volume, 128 - volume.len() as i32 * 6, 0)?;
-        self.draw_icon(0, 14, &[&"#".repeat(128)])
+        self.draw_text_at(&volume, 128 - volume.len() as i32 * 6, 0)
     }
 
     fn draw_controls(&mut self, is_playing: bool) -> anyhow::Result<()> {
-        // keep the skip icons on either side of the larger playback indicator
-        self.draw_icon(31, 52, PREVIOUS_TRACK)?;
-        self.draw_icon(91, 52, NEXT_TRACK)?;
+        // align matching 9 by 9 icons with equal spacing
+        self.draw_icon(29, 50, PREVIOUS_TRACK)?;
+        self.draw_icon(89, 50, NEXT_TRACK)?;
 
         // show the current state, rather than the action a button would perform
         let icon = if is_playing { PLAY } else { PAUSE };
 
-        self.draw_icon(60, 50, icon)
+        self.draw_icon(59, 50, icon)
     }
 }

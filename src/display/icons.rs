@@ -4,6 +4,22 @@ use embedded_graphics::prelude::*;
 use super::Display;
 
 #[rustfmt::skip]
+pub(super) const MICROPHONE: &[&str] = &[
+    "   ####   ",
+    "  ######  ",
+    "  ######  ",
+    "  ######  ",
+    "  ######  ",
+    "# ###### #",
+    "#  ####  #",
+    " #      # ",
+    "  ######  ",
+    "    ##    ",
+    "    ##    ",
+    "  ######  ",
+];
+
+#[rustfmt::skip]
 pub(super) const PLAYLISTS: &[&str] = &[
     "##  ######",
     "##  ######",
@@ -17,7 +33,7 @@ pub(super) const PLAYLISTS: &[&str] = &[
     "          ",
 ];
 
-// Three sliders distinguish settings at this small resolution.
+// three sliders distinguish settings at this small resolution
 #[rustfmt::skip]
 pub(super) const SETTINGS: &[&str] = &[
     "  ##      ",
@@ -47,50 +63,54 @@ pub(super) const MUSIC_NOTE: &[&str] = &[
 
 #[rustfmt::skip]
 pub(super) const PREVIOUS_TRACK: &[&str] = &[
-    "#   #",
-    "#  ##",
-    "# ###",
-    "#####",
-    "# ###",
-    "#  ##",
-    "#   #",
+    "##      #",
+    "##     ##",
+    "##   ####",
+    "##  #####",
+    "#########",
+    "##  #####",
+    "##   ####",
+    "##     ##",
+    "##      #",
 ];
 
 #[rustfmt::skip]
 pub(super) const NEXT_TRACK: &[&str] = &[
-    "#   #",
-    "##  #",
-    "### #",
-    "#####",
-    "### #",
-    "##  #",
-    "#   #",
+    "#      ##",
+    "##     ##",
+    "####   ##",
+    "#####  ##",
+    "#########",
+    "#####  ##",
+    "####   ##",
+    "##     ##",
+    "#      ##",
 ];
 
 #[rustfmt::skip]
 pub(super) const PLAY: &[&str] = &[
-    "#       ",
-    "###     ",
-    "#####   ",
-    "####### ",
-    "########",
-    "####### ",
-    "#####   ",
-    "###     ",
-    "#       ",
+    "#        ",
+    "###      ",
+    "#####    ",
+    "#######  ",
+    "#########",
+    "#######  ",
+    "#####    ",
+    "###      ",
+    "#        ",
 ];
 
 #[rustfmt::skip]
 pub(super) const PAUSE: &[&str] = &[
-    "###  ###",
-    "###  ###",
-    "###  ###",
-    "###  ###",
-    "###  ###",
-    "###  ###",
-    "###  ###",
-    "###  ###",
-    "###  ###",
+    "###   ###",
+    "###   ###",
+    "###   ###",
+    "###   ###",
+    "###   ###",
+    "###   ###",
+    "###   ###",
+    "###   ###",
+    "###   ###",
 ];
 
 impl Display<'_> {
