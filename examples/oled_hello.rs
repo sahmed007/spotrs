@@ -1,4 +1,4 @@
-// standalone SH1106 SPI display test
+// standalone sh1106 spi display test
 // run with: cargo build --example oled_hello
 use std::thread;
 use std::time::Duration;
@@ -28,8 +28,8 @@ fn main() {
 fn display_test() -> anyhow::Result<()> {
     let peripherals = Peripherals::take()?;
 
-    // OLED: CLK=18, MOSI=23, RES=16, DC=17, CS=19, VCC=3.3V, GND=GND
-    // SH1106 manages CS as a GPIO; the SPI driver has no hardware CS or MISO
+    // oled: clk=18, mosi=23, res=16, dc=17, cs=19, vcc=3300 mv, gnd=gnd
+    // sh1106 manages cs as a gpio; the spi driver has no hardware cs or miso
     let spi = SpiDeviceDriver::new_single(
         peripherals.spi2,
         peripherals.pins.gpio18,
@@ -46,7 +46,7 @@ fn display_test() -> anyhow::Result<()> {
     cs.set_high()?;
     dc.set_low()?;
 
-    // RES is active-low. Allow power to settle, then pulse reset
+    // res is active-low, allow power to settle, then pulse reset
     reset.set_high()?;
     thread::sleep(Duration::from_millis(100));
     reset.set_low()?;
@@ -72,8 +72,8 @@ fn display_test() -> anyhow::Result<()> {
         .flush()
         .map_err(|error| anyhow::anyhow!("SH1106 flush: {:?}", error))?;
     log::info!("SH1106 Hello world sent over SPI; check the display");
-    // SPI has no acknowledgement: a successful write does not prove the
-    // display received it. Keep the driver and reset pin alive for inspection
+    // spi has no acknowledgement: a successful write does not prove the
+    // display received it, keep the driver and reset pin alive for inspection
     loop {
         thread::sleep(Duration::from_secs(1));
     }

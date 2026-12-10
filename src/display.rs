@@ -1,3 +1,5 @@
+#[path = "display/header.rs"]
+mod header;
 #[path = "display/icons.rs"]
 mod icons;
 #[path = "display/marquee.rs"]
@@ -6,6 +8,8 @@ mod marquee;
 mod now_playing;
 #[path = "display/playlists.rs"]
 mod playlists;
+#[path = "display/settings.rs"]
+mod settings;
 #[path = "display/text.rs"]
 mod text;
 
@@ -94,7 +98,7 @@ impl<'a> Display<'a> {
         match state.screen {
             Screen::NowPlaying => self.draw_now_playing(state.playback.as_ref())?,
             Screen::Playlists => self.draw_playlists(state)?,
-            Screen::Settings => self.draw_line("SETTINGS", 0)?,
+            Screen::Settings => self.draw_settings(state)?,
         }
 
         self.flush()

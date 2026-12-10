@@ -11,6 +11,8 @@ pub(crate) struct UiState {
     pub(crate) playback: Option<PlaybackState>,
     pub(crate) playlists: Vec<Playlist>,
     pub(crate) selected_playlist: usize,
+    pub(crate) connected: bool,
+    pub(crate) error_message: Option<String>,
 }
 
 impl UiState {
@@ -20,6 +22,8 @@ impl UiState {
             playback: None,
             playlists: Vec::new(),
             selected_playlist: 0,
+            connected: false,
+            error_message: None,
         }
     }
 

@@ -3,6 +3,35 @@ use embedded_graphics::prelude::*;
 
 use super::Display;
 
+#[rustfmt::skip]
+pub(super) const PLAYLISTS: &[&str] = &[
+    "##  ######",
+    "##  ######",
+    "          ",
+    "##  ######",
+    "##  ######",
+    "          ",
+    "##  ######",
+    "##  ######",
+    "          ",
+    "          ",
+];
+
+// Three sliders distinguish settings at this small resolution.
+#[rustfmt::skip]
+pub(super) const SETTINGS: &[&str] = &[
+    "  ##      ",
+    "##########",
+    "  ##      ",
+    "      ##  ",
+    "##########",
+    "      ##  ",
+    "   ##     ",
+    "##########",
+    "   ##     ",
+    "          ",
+];
+
 // each string is one pixel row: # lights a pixel and spaces leave it untouched
 // preserve the row layout so the icon shapes remain readable
 #[rustfmt::skip]

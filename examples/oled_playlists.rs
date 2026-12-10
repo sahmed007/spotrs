@@ -1,4 +1,4 @@
-// Offline playlist screen demo: cargo build --example oled_playlists
+// offline playlist screen demo: cargo build --example oled_playlists
 use std::thread;
 use std::time::Duration;
 
@@ -61,7 +61,7 @@ fn run() -> anyhow::Result<()> {
             .collect(),
         );
 
-        // Extra steps at both ends demonstrate that navigation stops there.
+        // extra steps at both ends demonstrate that navigation stops there
         for _ in 0..state.playlists.len() + 2 {
             display.render(&state)?;
             thread::sleep(Duration::from_secs(1));

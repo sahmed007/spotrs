@@ -90,10 +90,11 @@ fn run() -> anyhow::Result<()> {
         wifi::maintain_connection(&mut wifi_driver, &mut reconnect_state)
             .context("Wi-Fi recovery failed")?;
 
-        if wifi_driver
+        ui_state.connected = wifi_driver
             .is_up()
-            .context("Checking network readiness failed")?
-        {
+            .context("Checking network readiness failed")?;
+
+        if ui_state.connected {
             spotify_client
                 .refresh_if_needed()
                 .context("Spotify token renewal failed")?;
@@ -102,10 +103,12 @@ fn run() -> anyhow::Result<()> {
                 match spotify_client.get_playback_state() {
                     Ok(playback) => {
                         ui_state.update_playback(playback);
+                        ui_state.error_message = None;
                     }
                     Err(error) => {
                         // keep the last screen and try again on the next poll
                         log::warn!("Updating Spotify playback failed: {:#}", error);
+                        ui_state.error_message = Some("Spotify request error".to_owned());
                     }
                 }
                 // space requests from completion, including failed requests
