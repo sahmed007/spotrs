@@ -6,6 +6,7 @@ mod input;
 mod spotify;
 mod state;
 mod status_led;
+mod volume;
 mod wifi;
 
 fn main() {

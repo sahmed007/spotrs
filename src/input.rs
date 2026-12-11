@@ -26,6 +26,7 @@ pub(crate) enum Command {
     PlayPlaylist(String),
     SetShuffle(bool),
     SetRepeat(RepeatMode),
+    SetVolume(u8),
 }
 
 struct Debouncer {

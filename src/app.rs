@@ -15,6 +15,7 @@ use crate::display::Display;
 use crate::input::{ButtonEvent, Inputs};
 use crate::state::UiState;
 use crate::status_led::{LedStatus, StatusLed};
+use crate::volume::VolumeInput;
 
 pub(crate) fn run() -> anyhow::Result<()> {
     let config = Config::load()?;
@@ -28,6 +29,8 @@ pub(crate) fn run() -> anyhow::Result<()> {
 
     let mut inputs = Inputs::new(pins.gpio25, pins.gpio26, pins.gpio27, pins.gpio33)
         .context("Button initialization failed")?;
+    let mut volume = VolumeInput::new(peripherals.adc1, pins.gpio34)
+        .context("Volume input initialization failed")?;
 
     // render the initial screen before connecting to the network
     let mut display = Display::init(
@@ -55,6 +58,9 @@ pub(crate) fn run() -> anyhow::Result<()> {
 
     loop {
         handle_inputs(&mut inputs, &mut ui_state);
+        if let Some(command) = volume.poll()? {
+            log::info!("Mock command: {:?}", command);
+        }
         // show navigation changes before starting any network requests
         display.render(&ui_state)?;
         network.update(&mut ui_state)?;
