@@ -4,6 +4,7 @@ mod http;
 mod input;
 mod spotify;
 mod state;
+mod status_led;
 mod wifi;
 
 use std::thread;
@@ -19,6 +20,7 @@ use crate::input::{ButtonEvent, Inputs};
 use crate::spotify::auth::{refresh, Credentials, TokenState};
 use crate::spotify::client::Client;
 use crate::state::UiState;
+use crate::status_led::{LedStatus, StatusLed};
 
 fn main() {
     // link the ESP-IDF runtime patches and initialize logging before startup
@@ -47,6 +49,9 @@ fn run() -> anyhow::Result<()> {
     let system_event_loop = EspSystemEventLoop::take().context("The system event loop failed")?;
     let nonvolatile_storage = EspDefaultNvsPartition::take().context("Initializing NVS failed")?;
     let pins = peripherals.pins;
+
+    let mut status_led = StatusLed::new(pins.gpio32).context("Status LED initialization failed")?;
+    status_led.update(LedStatus::Disconnected)?;
 
     let mut inputs = Inputs::new(pins.gpio25, pins.gpio26, pins.gpio27, pins.gpio33)
         .context("Button initialization failed")?;
@@ -131,6 +136,17 @@ fn run() -> anyhow::Result<()> {
                 last_poll = Some(Instant::now());
             }
         }
+
+        let led_status = if !ui_state.connected {
+            LedStatus::Disconnected
+        } else if ui_state.error_message.is_some() {
+            LedStatus::Error
+        } else {
+            LedStatus::Connected
+        };
+        status_led
+            .update(led_status)
+            .context("Updating status LED failed")?;
 
         // animate text locally between Spotify requests
         display.render(&ui_state)?;
