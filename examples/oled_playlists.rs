@@ -9,6 +9,8 @@ pub(crate) mod models;
 mod spotify {
     pub(crate) use crate::models;
 }
+#[path = "../src/input.rs"]
+mod input;
 #[path = "../src/state.rs"]
 mod state;
 

@@ -1,6 +1,6 @@
 use super::{icons, Display};
 use crate::spotify::models::RepeatMode;
-use crate::state::UiState;
+use crate::state::{Setting, UiState};
 
 impl Display<'_> {
     pub(super) fn draw_settings(&mut self, state: &UiState) -> anyhow::Result<()> {
@@ -20,18 +20,24 @@ impl Display<'_> {
             return Ok(());
         };
 
-        let shuffle = playback.shuffle_state;
-        if shuffle {
-            self.draw_line("Shuffle: On", 16)?;
+        let shuffle = if playback.shuffle_state { "On" } else { "Off" };
+        let repeat = match playback.repeat_state {
+            RepeatMode::Off => "Off",
+            RepeatMode::Context => "Playlist",
+            RepeatMode::Track => "Track",
+        };
+        let shuffle_marker = if state.selected_setting == Setting::Shuffle {
+            ">"
         } else {
-            self.draw_line("Shuffle: Off", 16)?;
-        }
-
-        match &playback.repeat_state {
-            RepeatMode::Off => self.draw_line("Repeat: Off", 32),
-            RepeatMode::Context => self.draw_line("Repeat: Playlist", 32),
-            RepeatMode::Track => self.draw_line("Repeat: Track", 32),
-        }?;
+            " "
+        };
+        let repeat_marker = if state.selected_setting == Setting::Repeat {
+            ">"
+        } else {
+            " "
+        };
+        self.draw_line(&format!("{} Shuffle: {}", shuffle_marker, shuffle), 16)?;
+        self.draw_line(&format!("{} Repeat: {}", repeat_marker, repeat), 32)?;
 
         Ok(())
     }

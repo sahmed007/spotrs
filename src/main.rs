@@ -15,10 +15,10 @@ use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 
 use crate::display::Display;
-use crate::input::{Button, ButtonEvent, Inputs};
+use crate::input::{ButtonEvent, Inputs};
 use crate::spotify::auth::{refresh, Credentials, TokenState};
 use crate::spotify::client::Client;
-use crate::state::{Screen, UiState};
+use crate::state::UiState;
 
 fn main() {
     // link the ESP-IDF runtime patches and initialize logging before startup
@@ -93,15 +93,10 @@ fn run() -> anyhow::Result<()> {
 
     loop {
         for event in inputs.poll().into_iter().flatten() {
-            match event {
-                ButtonEvent::Pressed(Button::Menu) => ui_state.next_screen(),
-                ButtonEvent::Pressed(Button::Previous) if ui_state.screen == Screen::Playlists => {
-                    ui_state.select_previous_playlist();
+            if let ButtonEvent::Pressed(button) = event {
+                if let Some(command) = ui_state.handle_button(button) {
+                    log::info!("Mock command: {:?}", command);
                 }
-                ButtonEvent::Pressed(Button::Next) if ui_state.screen == Screen::Playlists => {
-                    ui_state.select_next_playlist();
-                }
-                _ => {}
             }
         }
 

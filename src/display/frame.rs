@@ -1,6 +1,6 @@
 use super::playlists::ROWS_PER_PAGE;
 use crate::spotify::models::{PlaybackItem, RepeatMode};
-use crate::state::{Screen, UiState};
+use crate::state::{Screen, Setting, UiState};
 
 // cache only the current screen so playback polling cannot redraw other screens
 #[derive(PartialEq)]
@@ -16,6 +16,7 @@ pub(super) enum Frame {
         page_count: usize,
     },
     Settings {
+        selected: Setting,
         shuffle: Option<bool>,
         repeat: Option<RepeatMode>,
         connected: bool,
@@ -53,6 +54,7 @@ impl Frame {
                 }
             }
             Screen::Settings => Self::Settings {
+                selected: state.selected_setting,
                 shuffle: state.playback.as_ref().map(|p| p.shuffle_state),
                 repeat: state.playback.as_ref().map(|p| p.repeat_state.clone()),
                 connected: state.connected,

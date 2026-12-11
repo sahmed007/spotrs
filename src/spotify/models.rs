@@ -5,7 +5,7 @@ pub(crate) enum PlaybackItem {
     Episode(Episode),
 }
 
-#[derive(Clone, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum RepeatMode {
     Off,

@@ -2,6 +2,8 @@ use std::time::{Duration, Instant};
 
 use esp_idf_svc::hal::gpio::{Gpio25, Gpio26, Gpio27, Gpio33, Input, PinDriver, Pull};
 
+use crate::spotify::models::RepeatMode;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Button {
     Previous,
@@ -14,6 +16,16 @@ pub(crate) enum Button {
 pub(crate) enum ButtonEvent {
     Pressed(Button),
     Released(Button),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Command {
+    TogglePlayback,
+    PreviousTrack,
+    NextTrack,
+    PlayPlaylist(String),
+    SetShuffle(bool),
+    SetRepeat(RepeatMode),
 }
 
 struct Debouncer {
