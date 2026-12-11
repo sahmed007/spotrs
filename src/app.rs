@@ -67,7 +67,8 @@ pub(crate) fn run() -> anyhow::Result<()> {
         update_status_led(&mut status_led, &ui_state)?;
         // animate text locally between spotify requests
         display.render(&ui_state)?;
-        thread::sleep(Duration::from_millis(5));
+        // sleep for a full freertos tick so the idle task can service the watchdog
+        thread::sleep(Duration::from_millis(10));
     }
 }
 
