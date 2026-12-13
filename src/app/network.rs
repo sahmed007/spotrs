@@ -10,6 +10,7 @@ use esp_idf_svc::wifi::{BlockingWifi, EspWifi};
 
 use super::config::Config;
 use crate::clock;
+use crate::input::Command;
 use crate::spotify::auth::{refresh, TokenState};
 use crate::spotify::client::Client;
 use crate::spotify::models::PlaybackState;
@@ -61,6 +62,29 @@ impl<'a> Network<'a> {
             last_connected: None,
             _clock: clock,
         })
+    }
+
+    pub(super) fn execute(&mut self, command: Command) -> anyhow::Result<()> {
+        match command {
+            Command::PreviousTrack => self.client.previous_track(),
+            Command::NextTrack => self.client.next_track(),
+            Command::SetVolume(percent) => self.client.set_volume(percent),
+            Command::SetShuffle(enabled) => self.client.set_shuffle(enabled),
+            Command::SetRepeat(mode) => self.client.set_repeat(mode),
+            Command::PlayPlaylist(uri) => self.client.play_playlist(&uri),
+            Command::TogglePlayback => {
+                let playback = self.client.get_playback_state()?;
+                let Some(playback) = playback else {
+                    anyhow::bail!("No active playback");
+                };
+
+                if playback.is_playing {
+                    self.client.pause()
+                } else {
+                    self.client.play()
+                }
+            }
+        }
     }
 
     pub(super) fn update(&mut self, events: &SyncSender<NetworkEvent>) -> anyhow::Result<()> {

@@ -68,8 +68,18 @@ pub(crate) fn run() -> anyhow::Result<()> {
                 )?;
 
                 loop {
-                    for command in command_rx.try_iter() {
-                        log::info!("Worker received: {:?}", command);
+                    let mut latest_volume = None;
+                    // bound each batch so new commands cannot indefinitely delay polling
+                    for command in command_rx.try_iter().take(8) {
+                        match command {
+                            Command::SetVolume(percent) => latest_volume = Some(percent),
+                            command => {
+                                execute_command(&mut network, command, &event_tx)?;
+                            }
+                        }
+                    }
+                    if let Some(percent) = latest_volume {
+                        execute_command(&mut network, Command::SetVolume(percent), &event_tx)?;
                     }
                     network.update(&event_tx)?;
                     thread::sleep(Duration::from_millis(10));
@@ -78,23 +88,55 @@ pub(crate) fn run() -> anyhow::Result<()> {
             .context("Starting network worker failed")?,
     );
 
+    let mut pending_volume: Option<u8> = None;
+
     loop {
         for event in event_rx.try_iter() {
             apply_network_event(&mut ui_state, event);
         }
 
         handle_inputs(&mut inputs, &mut ui_state, &command_tx);
-        if let Some(command) = volume.poll()? {
-            log::info!("Mock command: {:?}", command);
+        if let Some(Command::SetVolume(percent)) = volume.poll()? {
+            pending_volume = Some(percent);
         }
+
+        if let Some(percent) = pending_volume {
+            match command_tx.try_send(Command::SetVolume(percent)) {
+                Ok(()) => {
+                    pending_volume = None;
+                }
+                Err(TrySendError::Full(_)) => {}
+                Err(TrySendError::Disconnected(_)) => {
+                    pending_volume = None;
+                    log::warn!("Worker unavailable");
+                }
+            }
+        }
+
         // show navigation changes before starting any network requests
         display.render(&ui_state)?;
         update_status_led(&mut status_led, &ui_state)?;
+
         // animate text locally between spotify requests
         display.render(&ui_state)?;
+
         // sleep for a full freertos tick so the idle task can service the watchdog
         thread::sleep(Duration::from_millis(10));
     }
+}
+
+fn execute_command(
+    network: &mut Network<'_>,
+    command: Command,
+    events: &SyncSender<NetworkEvent>,
+) -> anyhow::Result<()> {
+    if let Err(error) = network.execute(command) {
+        log::warn!("Spotify command failed: {:#}", error);
+        events
+            .send(NetworkEvent::Error("Spotify command failed".to_owned()))
+            .map_err(|_| anyhow::anyhow!("UI event receiver disconnected"))?;
+    }
+    Ok(())
 }
 
 fn send_command(sender: &SyncSender<Command>, command: Command) {
