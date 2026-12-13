@@ -1,7 +1,7 @@
 mod config;
 mod network;
 
-use std::sync::mpsc::sync_channel;
+use std::sync::mpsc::{sync_channel, SyncSender, TrySendError};
 use std::thread;
 use std::time::Duration;
 
@@ -68,6 +68,9 @@ pub(crate) fn run() -> anyhow::Result<()> {
                 )?;
 
                 loop {
+                    for command in command_rx.try_iter() {
+                        log::info!("Worker received: {:?}", command);
+                    }
                     network.update(&event_tx)?;
                     thread::sleep(Duration::from_millis(10));
                 }
@@ -80,25 +83,7 @@ pub(crate) fn run() -> anyhow::Result<()> {
             apply_network_event(&mut ui_state, event);
         }
 
-        if network_worker
-            .as_ref()
-            .is_some_and(|worker| worker.is_finished())
-        {
-            if let Some(worker) = network_worker.take() {
-                match worker.join() {
-                    Ok(Ok(())) => log::warn!("Network worker exited"),
-                    Ok(Err(error)) => log::error!("Network worker stopped: {:#}", error),
-                    Err(_) => log::error!("Network worker panicked"),
-                }
-                // discard final queued updates so they cannot overwrite the stopped state
-                for _ in event_rx.try_iter() {}
-                ui_state.connected = false;
-                ui_state.network_stopped = true;
-                ui_state.error_message = Some("Network worker stopped".to_owned());
-            }
-        }
-
-        handle_inputs(&mut inputs, &mut ui_state);
+        handle_inputs(&mut inputs, &mut ui_state, &command_tx);
         if let Some(command) = volume.poll()? {
             log::info!("Mock command: {:?}", command);
         }
@@ -109,6 +94,18 @@ pub(crate) fn run() -> anyhow::Result<()> {
         display.render(&ui_state)?;
         // sleep for a full freertos tick so the idle task can service the watchdog
         thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn send_command(sender: &SyncSender<Command>, command: Command) {
+    match sender.try_send(command) {
+        Ok(()) => {}
+        Err(TrySendError::Full(_)) => {
+            log::warn!("Command queue full; command not sent");
+        }
+        Err(TrySendError::Disconnected(_)) => {
+            log::warn!("Network worker unavailable; command not sent");
+        }
     }
 }
 
@@ -127,20 +124,18 @@ fn apply_network_event(state: &mut UiState, event: NetworkEvent) {
     }
 }
 
-fn handle_inputs(inputs: &mut Inputs<'_>, state: &mut UiState) {
+fn handle_inputs(inputs: &mut Inputs<'_>, state: &mut UiState, sender: &SyncSender<Command>) {
     for event in inputs.poll().into_iter().flatten() {
         if let ButtonEvent::Pressed(button) = event {
             if let Some(command) = state.handle_button(button) {
-                log::info!("Mock command: {:?}", command);
+                send_command(sender, command);
             }
         }
     }
 }
 
 fn update_status_led(led: &mut StatusLed<'_>, state: &UiState) -> anyhow::Result<()> {
-    let status = if state.network_stopped {
-        LedStatus::Error
-    } else if !state.connected {
+    let status = if !state.connected {
         LedStatus::Disconnected
     } else if state.error_message.is_some() {
         LedStatus::Error
