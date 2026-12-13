@@ -52,11 +52,6 @@ fn run() -> anyhow::Result<()> {
         ] {
             state.update_playback(Some(models::PlaybackState {
                 device: Some(models::Device {
-                    id: None,
-                    name: "Demo speaker".to_owned(),
-                    is_active: true,
-                    is_restricted: false,
-                    supports_volume: true,
                     volume_percent: Some(volume),
                 }),
                 is_playing: playing,
@@ -77,11 +72,6 @@ fn run() -> anyhow::Result<()> {
         // preview podcast metadata through the same parser used for live responses
         let podcast = serde_json::from_value::<models::PlaybackState>(serde_json::json!({
             "device": {
-                "id": null,
-                "name": "Demo speaker",
-                "is_active": true,
-                "is_restricted": false,
-                "supports_volume": true,
                 "volume_percent": 45
             },
             "is_playing": true,

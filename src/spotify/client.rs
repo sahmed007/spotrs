@@ -1,4 +1,3 @@
-mod devices;
 mod playback;
 mod playlists;
 mod request;

@@ -1,11 +1,15 @@
+use std::time::Duration;
+
 use esp_idf_svc::http::client::{Configuration, EspHttpConnection};
 
+const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_BODY_BYTES: usize = 16 * 1024;
 
 // create an HTTPS-capable connection using the ESP-IDF certificate bundle
 pub(crate) fn new_connection() -> anyhow::Result<EspHttpConnection> {
     let configuration = Configuration {
         crt_bundle_attach: Some(esp_idf_svc::sys::esp_crt_bundle_attach),
+        timeout: Some(HTTP_TIMEOUT),
         ..Default::default()
     };
 

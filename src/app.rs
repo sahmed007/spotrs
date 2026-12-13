@@ -54,7 +54,7 @@ pub(crate) fn run() -> anyhow::Result<()> {
     let (command_tx, command_rx) = sync_channel::<Command>(8);
     let (event_tx, event_rx) = sync_channel::<NetworkEvent>(8);
 
-    let _network_worker = worker::spawn(
+    let network_worker = worker::spawn(
         peripherals.modem,
         system_event_loop,
         nonvolatile_storage,
@@ -63,5 +63,5 @@ pub(crate) fn run() -> anyhow::Result<()> {
         event_tx,
     )?;
 
-    Ui::new(display, inputs, volume, status_led, ui_state).run(command_tx, event_rx)
+    Ui::new(display, inputs, volume, status_led, ui_state).run(command_tx, event_rx, network_worker)
 }

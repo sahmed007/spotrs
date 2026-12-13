@@ -1,5 +1,5 @@
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use anyhow::Context;
@@ -7,7 +7,7 @@ use anyhow::Context;
 use super::network::NetworkEvent;
 use crate::display::Display;
 use crate::input::{ButtonEvent, Command, Inputs};
-use crate::state::UiState;
+use crate::state::{Screen, UiState};
 use crate::status_led::{LedStatus, StatusLed};
 use crate::volume::VolumeInput;
 
@@ -42,15 +42,43 @@ impl<'a> Ui<'a> {
         mut self,
         command_tx: SyncSender<Command>,
         event_rx: Receiver<NetworkEvent>,
+        network_worker: JoinHandle<anyhow::Result<()>>,
     ) -> anyhow::Result<()> {
+        let mut network_worker = Some(network_worker);
+
         loop {
             for event in event_rx.try_iter() {
-                apply_network_event(&mut self.state, event);
+                if !self.state.network_stopped {
+                    apply_network_event(&mut self.state, event);
+                }
+            }
+
+            // only join a finished worker so networking cannot block the ui
+            if network_worker
+                .as_ref()
+                .is_some_and(|worker| worker.is_finished())
+            {
+                if let Some(worker) = network_worker.take() {
+                    match worker.join() {
+                        Ok(Ok(())) => log::error!("Network worker stopped unexpectedly"),
+                        Ok(Err(error)) => log::error!("Network worker failed: {:#}", error),
+                        Err(_) => log::error!("Network worker panicked"),
+                    }
+                }
+
+                self.state.network_stopped = true;
+                self.state.connected = false;
+                self.state.update_playback(None);
+                self.state.error_message = Some("Network stopped".to_owned());
+                self.state.screen = Screen::Settings;
+                self.pending_volume = None;
             }
 
             handle_inputs(&mut self.inputs, &mut self.state, &command_tx);
             if let Some(Command::SetVolume(percent)) = self.volume.poll()? {
-                self.pending_volume = Some(percent);
+                if !self.state.network_stopped {
+                    self.pending_volume = Some(percent);
+                }
             }
 
             if let Some(percent) = self.pending_volume {
@@ -108,14 +136,18 @@ fn handle_inputs(inputs: &mut Inputs<'_>, state: &mut UiState, sender: &SyncSend
     for event in inputs.poll().into_iter().flatten() {
         if let ButtonEvent::Pressed(button) = event {
             if let Some(command) = state.handle_button(button) {
-                send_command(sender, command);
+                if !state.network_stopped {
+                    send_command(sender, command);
+                }
             }
         }
     }
 }
 
 fn update_status_led(led: &mut StatusLed<'_>, state: &UiState) -> anyhow::Result<()> {
-    let status = if !state.connected {
+    let status = if state.network_stopped {
+        LedStatus::Error
+    } else if !state.connected {
         LedStatus::Disconnected
     } else if state.error_message.is_some() {
         LedStatus::Error

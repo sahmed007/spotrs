@@ -44,17 +44,7 @@ pub(crate) struct PlaybackState {
 
 #[derive(Clone, PartialEq, serde::Deserialize)]
 pub(crate) struct Device {
-    pub(crate) id: Option<String>,
-    pub(crate) name: String,
-    pub(crate) is_active: bool,
-    pub(crate) is_restricted: bool,
-    pub(crate) supports_volume: bool,
     pub(crate) volume_percent: Option<u8>,
-}
-
-#[derive(Clone, PartialEq, serde::Deserialize)]
-pub(crate) struct DeviceResponse {
-    pub(crate) devices: Vec<Device>,
 }
 
 #[derive(Clone, PartialEq, serde::Deserialize)]
