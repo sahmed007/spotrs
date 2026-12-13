@@ -6,8 +6,10 @@ impl Display<'_> {
     pub(super) fn draw_settings(&mut self, state: &UiState) -> anyhow::Result<()> {
         self.draw_screen_header("SETTINGS", icons::SETTINGS, None)?;
 
-        // disconnection takes priority over request errors
-        if !state.connected {
+        // a stopped worker takes priority over ordinary disconnection
+        if state.network_stopped {
+            self.draw_line("Network stopped", 48)?;
+        } else if !state.connected {
             self.draw_line("Wi-Fi: Offline", 48)?;
         } else if let Some(message) = state.error_message.as_deref() {
             self.draw_line(message, 48)?;

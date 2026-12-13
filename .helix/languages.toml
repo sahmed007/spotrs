@@ -1,0 +1,6 @@
+[language-server.rust-analyzer]
+command = "/opt/homebrew/bin/rust-analyzer"
+
+[language-server.rust-analyzer.config.cargo]
+target = "xtensa-esp32-espidf"
+extraEnv = { RUSTUP_TOOLCHAIN = "esp" }

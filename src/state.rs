@@ -22,6 +22,7 @@ pub(crate) struct UiState {
     pub(crate) selected_playlist: usize,
     pub(crate) selected_setting: Setting,
     pub(crate) connected: bool,
+    pub(crate) network_stopped: bool,
     pub(crate) error_message: Option<String>,
 }
 
@@ -34,6 +35,7 @@ impl UiState {
             selected_playlist: 0,
             selected_setting: Setting::Shuffle,
             connected: false,
+            network_stopped: false,
             error_message: None,
         }
     }

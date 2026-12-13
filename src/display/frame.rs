@@ -16,6 +16,7 @@ pub(super) enum Frame {
         page_count: usize,
     },
     Settings {
+        network_stopped: bool,
         selected: Setting,
         shuffle: Option<bool>,
         repeat: Option<RepeatMode>,
@@ -54,6 +55,7 @@ impl Frame {
                 }
             }
             Screen::Settings => Self::Settings {
+                network_stopped: state.network_stopped,
                 selected: state.selected_setting,
                 shuffle: state.playback.as_ref().map(|p| p.shuffle_state),
                 repeat: state.playback.as_ref().map(|p| p.repeat_state.clone()),

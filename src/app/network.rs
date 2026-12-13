@@ -1,3 +1,4 @@
+use std::sync::mpsc::SyncSender;
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
@@ -11,16 +12,23 @@ use super::config::Config;
 use crate::clock;
 use crate::spotify::auth::{refresh, TokenState};
 use crate::spotify::client::Client;
-use crate::state::UiState;
+use crate::spotify::models::PlaybackState;
 use crate::wifi::{self, ReconnectState};
 
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
+
+pub(super) enum NetworkEvent {
+    Connected(bool),
+    Playback(Option<PlaybackState>),
+    Error(String),
+}
 
 pub(super) struct Network<'a> {
     wifi: BlockingWifi<EspWifi<'a>>,
     client: Client,
     reconnect: ReconnectState,
     last_poll: Option<Instant>,
+    last_connected: Option<bool>,
     // keep the service alive for ongoing clock synchronization
     _clock: EspSntp<'static>,
 }
@@ -50,18 +58,27 @@ impl<'a> Network<'a> {
             client: Client::new(credentials, token_state),
             reconnect: ReconnectState::new(true),
             last_poll: None,
+            last_connected: None,
             _clock: clock,
         })
     }
 
-    pub(super) fn update(&mut self, state: &mut UiState) -> anyhow::Result<()> {
+    pub(super) fn update(&mut self, events: &SyncSender<NetworkEvent>) -> anyhow::Result<()> {
         wifi::maintain_connection(&mut self.wifi, &mut self.reconnect)
             .context("Wi-Fi recovery failed")?;
-        state.connected = self
+        let connected = self
             .wifi
             .is_up()
             .context("Checking network readiness failed")?;
-        if !state.connected {
+
+        if self.last_connected != Some(connected) {
+            events
+                .send(NetworkEvent::Connected(connected))
+                .map_err(|_| anyhow::anyhow!("UI event receiver disconnected"))?;
+            self.last_connected = Some(connected);
+        }
+
+        if !connected {
             return Ok(());
         }
 
@@ -72,24 +89,25 @@ impl<'a> Network<'a> {
             .last_poll
             .map_or(true, |last| last.elapsed() >= POLL_INTERVAL)
         {
-            self.poll_playback(state);
+            let event = self.poll_playback();
+            events
+                .send(event)
+                .map_err(|_| anyhow::anyhow!("UI event receiver disconnected"))?;
         }
         Ok(())
     }
 
-    fn poll_playback(&mut self, state: &mut UiState) {
-        match self.client.get_playback_state() {
-            Ok(playback) => {
-                state.update_playback(playback);
-                state.error_message = None;
-            }
+    fn poll_playback(&mut self) -> NetworkEvent {
+        let event = match self.client.get_playback_state() {
+            Ok(playback) => NetworkEvent::Playback(playback),
             Err(error) => {
                 // keep the last screen and try again on the next poll
                 log::warn!("Updating Spotify playback failed: {:#}", error);
-                state.error_message = Some("Spotify request error".to_owned());
+                NetworkEvent::Error("Spotify request error".to_owned())
             }
-        }
+        };
         // space requests from completion, including failed requests
         self.last_poll = Some(Instant::now());
+        event
     }
 }
