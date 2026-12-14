@@ -1,4 +1,4 @@
-use super::icons::{MICROPHONE, MUSIC_NOTE, NEXT_TRACK, PAUSE, PLAY, PREVIOUS_TRACK};
+use super::icons::{IDLE_MUSIC, MICROPHONE, MUSIC_NOTE, NEXT_TRACK, PAUSE, PLAY, PREVIOUS_TRACK};
 use super::Display;
 use crate::spotify::models::{PlaybackItem, PlaybackState};
 
@@ -10,11 +10,13 @@ impl Display<'_> {
         &mut self,
         playback: Option<&PlaybackState>,
     ) -> anyhow::Result<()> {
-        self.draw_header(playback)?;
-
         let Some(playback) = playback else {
-            return self.draw_line("No active playback", TITLE_Y);
+            self.draw_icon(56, 8, IDLE_MUSIC)?;
+            self.draw_text_at("Nothing playing", 19, 32)?;
+            return self.draw_text_at("Press Menu to browse", 4, 46);
         };
+
+        self.draw_header(Some(playback))?;
 
         let Some(item) = &playback.item else {
             return self.draw_line("No track or episode", TITLE_Y);
