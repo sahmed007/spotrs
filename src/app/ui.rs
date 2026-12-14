@@ -126,6 +126,9 @@ fn apply_network_event(state: &mut UiState, event: NetworkEvent) {
             state.update_playback(playback);
             state.error_message = None;
         }
+        NetworkEvent::Playlists(playlists) => {
+            state.update_playlists(playlists);
+        }
         NetworkEvent::Error(message) => {
             state.error_message = Some(message);
         }
