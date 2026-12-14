@@ -30,7 +30,7 @@ impl Client {
             None,
         )?;
 
-        if response.status == HTTP_NO_CONTENT {
+        if (200..300).contains(&response.status) {
             return Ok(());
         }
 
@@ -44,7 +44,7 @@ impl Client {
             None,
         )?;
 
-        if response.status == HTTP_NO_CONTENT {
+        if (200..300).contains(&response.status) {
             return Ok(());
         }
 
@@ -58,7 +58,7 @@ impl Client {
             None,
         )?;
 
-        if response.status == HTTP_NO_CONTENT {
+        if (200..300).contains(&response.status) {
             return Ok(());
         }
 
@@ -75,7 +75,7 @@ impl Client {
             None,
         )?;
 
-        if response.status == HTTP_NO_CONTENT {
+        if (200..300).contains(&response.status) {
             return Ok(());
         }
 
@@ -95,7 +95,7 @@ impl Client {
 
         let response = self.request(Method::Put, &url, None)?;
 
-        if response.status == HTTP_NO_CONTENT {
+        if (200..300).contains(&response.status) {
             return Ok(());
         }
 

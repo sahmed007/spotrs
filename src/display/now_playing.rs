@@ -73,8 +73,8 @@ impl Display<'_> {
         self.draw_icon(29, 50, PREVIOUS_TRACK)?;
         self.draw_icon(89, 50, NEXT_TRACK)?;
 
-        // show the current state, rather than the action a button would perform
-        let icon = if is_playing { PLAY } else { PAUSE };
+        // show the action the select button will perform
+        let icon = if is_playing { PAUSE } else { PLAY };
 
         self.draw_icon(59, 50, icon)
     }

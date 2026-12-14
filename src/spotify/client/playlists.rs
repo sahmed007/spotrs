@@ -1,6 +1,6 @@
 use esp_idf_svc::http::Method;
 
-use super::{Client, HTTP_NO_CONTENT, HTTP_OK};
+use super::{Client, HTTP_OK};
 use crate::spotify::models::{Playlist, PlaylistsResponse};
 
 impl Client {
@@ -17,7 +17,7 @@ impl Client {
             Some(&body),
         )?;
 
-        if response.status != HTTP_NO_CONTENT {
+        if !(200..300).contains(&response.status) {
             anyhow::bail!(
                 "Spotify play-playlist request failed (HTTP {})",
                 response.status
@@ -30,7 +30,8 @@ impl Client {
     pub(crate) fn get_playlists(&mut self) -> anyhow::Result<Vec<Playlist>> {
         const MAX_PLAYLISTS: usize = 100;
         let mut playlists: Vec<Playlist> = Vec::new();
-        let mut next_url = Some(String::from("https://api.spotify.com/v1/me/playlists"));
+        // request small pages to stay within the bounded http response buffer
+        let mut next_url = Some(String::from("https://api.spotify.com/v1/me/playlists?limit=5"));
 
         while let Some(url) = next_url {
             let response = self.request(Method::Get, &url, None)?;

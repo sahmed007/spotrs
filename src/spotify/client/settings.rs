@@ -1,6 +1,6 @@
 use esp_idf_svc::http::Method;
 
-use super::{Client, HTTP_NO_CONTENT};
+use super::Client;
 use crate::spotify::models::RepeatMode;
 
 impl Client {
@@ -8,7 +8,7 @@ impl Client {
         let url = format!("https://api.spotify.com/v1/me/player/shuffle?state={enabled}");
         let response = self.request(Method::Put, &url, None)?;
 
-        if response.status == HTTP_NO_CONTENT {
+        if (200..300).contains(&response.status) {
             return Ok(());
         }
 
@@ -28,7 +28,7 @@ impl Client {
         let url = format!("https://api.spotify.com/v1/me/player/repeat?state={state}");
         let response = self.request(Method::Put, &url, None)?;
 
-        if response.status == HTTP_NO_CONTENT {
+        if (200..300).contains(&response.status) {
             return Ok(());
         }
 

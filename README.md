@@ -138,7 +138,7 @@ The knob starts without changing Spotify's volume; move it to take control. Read
 
 ## Screens and status
 
-**Now Playing** shows the song and artists, or episode and podcast name, with a music or microphone icon. Long titles scroll. Volume sits at the top right; the transport icon shows the current playing or paused state. When no playback is available, a centered music icon appears above “Nothing playing” and “Press Menu to browse.”
+**Now Playing** shows the song and artists, or episode and podcast name, with a music or microphone icon. Long titles scroll. Volume sits at the top right; the transport icon shows the Select button action: pause while playing, or play while paused. When no playback is available, a centered music icon appears above “Nothing playing” and “Press Menu to browse.”
 
 **Playlists** shows four entries per page with a selection marker and page count. Up to 100 playlists are loaded into memory. Loading retries after failures, at least 30 seconds apart; after a successful load, reboot to refresh the list. An empty list and a list that has not loaded yet both show “No playlists.”
 
