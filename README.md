@@ -10,6 +10,13 @@ Built as a project to learn embedded Rust, hardware input, and FreeRTOS-backed c
 
 [Quick start](#quick-start) · [Hardware and wiring](#hardware-and-wiring) · [Controls](#controls) · [Screens and status](#screens-and-status) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/esp2.jpg" alt="SpotRS hardware prototype" width="100%"></td>
+    <td width="50%" valign="top"><img src="docs/images/esp1.jpg" alt="ESP32 connected to breadboard buttons, volume knob, OLED, and status LED" width="100%"></td>
+  </tr>
+</table>
+
 ## Quick start
 
 ### 1. Set up the toolchain
